@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>9YD Furniture Capture</title>
+<style>
+  :root{
+    --black:#111111; --white:#ffffff; --maroon:#7d1f3a; --maroon-dk:#5e1228;
+    --pink:#e75480; --pink-soft:#f9e3ea; --pink-mist:#fdf4f7;
+    --grey:#6b6b6b; --line:#e8e2e4; --ok:#2e7d32; --warn:#c62828;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--white); color:var(--black);}
+  header{position:sticky; top:0; z-index:20; background:var(--black); color:var(--white); padding:env(safe-area-inset-top) 16px 10px 16px;}
+  header .brand{display:flex; align-items:baseline; gap:8px; padding-top:10px;}
+  header h1{margin:0; font-size:19px; letter-spacing:1px; font-weight:800;}
+  header h1 span{color:var(--pink);}
+  header .sub{font-size:11px; color:#bdbdbd; margin-top:2px;}
+  nav{display:flex; background:var(--black); border-top:1px solid #2a2a2a;}
+  nav button{flex:1; background:none; border:none; color:#9e9e9e; padding:12px 4px 14px 4px; font-size:13px; font-weight:700; letter-spacing:.5px; border-bottom:3px solid transparent;}
+  nav button.active{color:var(--white); border-bottom-color:var(--pink);}
+  main{padding:14px 14px 90px 14px; max-width:640px; margin:0 auto;}
+  .card{background:var(--white); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .card h2{margin:0 0 10px 0; font-size:14px; text-transform:uppercase; letter-spacing:1px; color:var(--maroon);}
+  label{display:block; font-size:12px; font-weight:700; color:var(--grey); margin:10px 0 4px 0; text-transform:uppercase; letter-spacing:.5px;}
+  select,input[type=text],input[type=number],textarea{width:100%; padding:11px 12px; font-size:16px; border:1px solid var(--line); border-radius:10px; background:var(--pink-mist); color:var(--black); -webkit-appearance:none; appearance:none;}
+  select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%237d1f3a' stroke-width='2' fill='none'/></svg>"); background-repeat:no-repeat; background-position:right 12px center;}
+  textarea{min-height:64px; font-family:inherit;}
+  .chips{display:flex; flex-wrap:wrap; gap:7px;}
+  .chip{padding:7px 12px; border-radius:999px; border:1.5px solid var(--line); background:var(--white); font-size:13px; font-weight:600; color:var(--grey);}
+  .chip.on{background:var(--maroon); border-color:var(--maroon); color:var(--white);}
+  .chip.pink.on{background:var(--pink); border-color:var(--pink);}
+  .grades{display:flex; gap:8px;}
+  .grade{flex:1; text-align:center; padding:10px 2px; border:1.5px solid var(--line); border-radius:10px; font-weight:800; font-size:17px; color:var(--grey); background:var(--white);}
+  .grade small{display:block; font-size:9.5px; font-weight:600; letter-spacing:.3px; margin-top:3px;}
+  .grade.on{color:var(--white);}
+  .g-A.on{background:#2e7d32; border-color:#2e7d32;}
+  .g-B.on{background:#f9a825; border-color:#f9a825;}
+  .g-C.on{background:#ef6c00; border-color:#ef6c00;}
+  .g-D.on{background:var(--warn); border-color:var(--warn);}
+  .flagbtn{width:100%; padding:12px; border-radius:10px; border:1.5px solid var(--line); background:var(--white); font-size:14px; font-weight:700; color:var(--grey);}
+  .flagbtn.on{background:var(--pink-soft); border-color:var(--pink); color:var(--maroon);}
+  .btn{display:block; width:100%; padding:14px; border:none; border-radius:12px; background:var(--maroon); color:var(--white); font-size:16px; font-weight:800; letter-spacing:.5px;}
+  .btn:active{background:var(--maroon-dk);}
+  .btn.light{background:var(--black);}
+  .btn.ghost{background:var(--white); color:var(--maroon); border:1.5px solid var(--maroon);}
+  .btnrow{display:flex; gap:10px;}
+  .btnrow .btn{flex:1;}
+  .photos{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;}
+  .photos img{width:84px; height:84px; object-fit:cover; border-radius:10px; border:1px solid var(--line);}
+  .photopick input{display:none;}
+  .photopick{display:block; width:84px; height:84px; border:1.5px dashed var(--pink); border-radius:10px; text-align:center; line-height:84px; color:var(--pink); font-size:26px; font-weight:800;}
+  .hidden{display:none;}
+  .notice{background:var(--pink-soft); border:1px solid var(--pink); border-radius:12px; padding:10px 12px; font-size:13px; color:var(--maroon); margin-bottom:14px; font-weight:600;}
+  .rec{border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:10px; background:var(--white);}
+  .rec .top{display:flex; justify-content:space-between; align-items:baseline; gap:8px;}
+  .rec .ref{font-size:11px; font-weight:800; color:var(--maroon); letter-spacing:.5px;}
+  .rec .del{background:none; border:none; color:var(--warn); font-size:12px; font-weight:700; padding:2px 6px;}
+  .rec .desc{font-size:14px; font-weight:600; margin:3px 0;}
+  .rec .meta{font-size:12px; color:var(--grey);}
+  .badge{display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; color:var(--white); margin-left:6px;}
+  .thumbrow{display:flex; gap:6px; margin-top:8px; overflow-x:auto;}
+  .thumbrow img{width:56px; height:56px; object-fit:cover; border-radius:8px;}
+  .filterrow{display:flex; gap:8px;}
+  .filterrow select{flex:1;}
+  .statgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .stat{border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center;}
+  .stat .n{font-size:26px; font-weight:800; color:var(--maroon);}
+  .stat .l{font-size:11px; font-weight:700; color:var(--grey); text-transform:uppercase; letter-spacing:.5px;}
+  .bar{height:8px; background:var(--pink-soft); border-radius:999px; overflow:hidden; margin-top:6px;}
+  .bar i{display:block; height:100%; background:var(--maroon);}
+  .siteprog{margin-bottom:12px;}
+  .siteprog .row{display:flex; justify-content:space-between; font-size:13px; font-weight:600;}
+  .siteprog .row span:last-child{color:var(--grey);}
+  .empty{text-align:center; color:var(--grey); font-size:14px; padding:30px 10px;}
+  .savehint{font-size:11px; color:var(--grey); margin-top:8px; text-align:center;}
+
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111111;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:99;max-width:85vw;text-align:center}
+  #toast.show{opacity:.95}
+  .rec .del.armed{background:var(--warn);color:#fff;border-radius:8px}
+  .rec .edt{background:none;border:none;color:var(--maroon);font-size:12px;font-weight:700;padding:2px 6px}
+  img.armed{opacity:.45;outline:3px solid var(--warn)}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<header>
+  <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v10 28 Nov</div>
+  <nav>
+    <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
+    <button id="tab-records" onclick="showTab('records')">RECORDS</button>
+    <button id="tab-summary" onclick="showTab('summary')">SUMMARY</button>
+  </nav>
+</header>
+<main>
+
+<div id="view-capture">
+  <div class="notice">End of each site day: export a JSON backup (Summary tab). Data lives on this device only.</div>
+  <div class="card">
+    <h2>Where &amp; What</h2>
+    <label for="f-site">Site</label>
+    <select id="f-site"></select>
+    <label for="f-room">Room / Space</label>
+    <input type="text" id="f-room" list="roomlist" placeholder="Pick a room chip or type">
+    <datalist id="roomlist">
+      <option>Lobby / Reception</option><option>Guest Room</option><option>Restaurant</option><option>Bar</option><option>Kitchen</option><option>Conference / Exhibition</option><option>Lounge</option><option>Office</option><option>Ablution</option><option>Corridor</option><option>Outdoor / Patio</option><option>Store</option><option>Other</option>
+    </datalist>
+    <div class="chips" id="roomchips"></div>
+
+    <label for="f-desc">Item description</label>
+    <input type="text" id="f-desc" list="itemlist" placeholder="e.g. Dining chair, 4-leg upholstered">
+    <datalist id="itemlist">
+      <option>Dining chair</option><option>Armchair</option><option>Boardroom chair</option><option>Reception desk</option><option>Dining table</option><option>Coffee table</option><option>Side table</option><option>Bed - single</option><option>Bed - double / queen</option><option>Bed - king</option><option>Headboard</option><option>Bedside pedestal</option><option>Buffet / sideboard</option><option>Display cabinet</option><option>Bar stool</option><option>High chair</option><option>Sofa - 2 seat</option><option>Sofa - 3 seat</option><option>Ottoman</option><option>Conference table</option><option>Training table</option><option>Podium / lectern</option><option>Counter / service unit</option><option>Mirror</option><option>Coat rack</option><option>Luggage rack</option><option>Wardrobe</option><option>Dressing table</option><option>Outdoor bench</option><option>Outdoor table</option><option>Parasol</option><option>Sun lounger</option>
+    </datalist>
+    <div class="chips" id="catchips"></div>
+    <label>Quantity &amp; group ref</label>
+    <div class="btnrow">
+      <input type="number" id="f-qty" placeholder="Qty" inputmode="numeric" min="0" style="flex:1;">
+      <input type="text" id="f-group" placeholder="Group ref (optional, e.g. same as lobby)" style="flex:2;">
+    </div>
+    <label>Size (mm) - tap and type</label>
+    <div class="btnrow">
+      <input type="number" id="f-w" placeholder="W" inputmode="numeric" min="0" style="flex:1;">
+      <input type="number" id="f-d" placeholder="D" inputmode="numeric" min="0" style="flex:1;">
+      <input type="number" id="f-h" placeholder="H" inputmode="numeric" min="0" style="flex:1;">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Condition</h2>
+    <div class="grades" id="grades">
+      <div class="grade g-A" data-g="A">A<small>GOOD</small></div>
+      <div class="grade g-B" data-g="B">B<small>FAIR</small></div>
+      <div class="grade g-C" data-g="C">C<small>POOR</small></div>
+      <div class="grade g-D" data-g="D">D<small>FAILED</small></div>
+    </div>
+    <div class="savehint" id="gradedesc">A: structurally sound, finish intact, fit for use</div>
+    <label for="f-condnote">Condition note (optional)</label>
+    <textarea id="f-condnote" placeholder="e.g. seat foam collapsed on 2 of 6, frame solid"></textarea>
+    <label>Grading impact</label>
+    <button class="flagbtn" id="f-flag" onclick="toggleFlag()">Could cost a tourism grading point</button>
+  </div>
+
+  <div class="card">
+    <h2>Recommendation</h2>
+    <select id="f-action">
+      <option value="">- pick one -</option>
+      <option>Retain</option><option>Clean / maintain</option><option>Repair</option><option>Reupholster</option><option>Relocate / repurpose</option><option>Replace</option>
+    </select>
+    <div id="reuphol" class="hidden">
+      <label for="f-fabric">Reupholster with (fabric spec)</label>
+      <input type="text" id="f-fabric" placeholder="e.g. commercial-grade vinyl, charcoal, double rubs 100k+">
+    </div>
+    <div id="replacew" class="hidden">
+      <label for="f-replace">Replace with (item / material / finish)</label>
+      <input type="text" id="f-replace" placeholder="e.g. mass timber frame, marine-grade, quick-ship standard">
+    </div>
+    <label for="f-photoNotes">Photos</label>
+    <div class="photopick" onclick="document.getElementById('f-photos').click()">+</div>
+    <div class="photos" id="photothumbs"></div>
+    <input type="file" id="f-photos" accept="image/*" multiple>
+  </div>
+
+  <div class="btnrow">
+    <button class="btn light hidden" id="canceledit" onclick="cancelEdit()">CANCEL</button>
+    <button class="btn" id="addbtn" onclick="addItem()">ADD ITEM TO RECORD</button>
+  </div>
+  <div class="savehint">Saved on this device. Works offline.</div>
+</div>
+
+<div id="view-records" class="hidden">
+  <div class="card">
+    <h2>Filters</h2>
+    <div class="filterrow">
+      <select id="flt-site" onchange="renderRecords()"><option value="">All sites</option></select>
+      <select id="flt-grade" onchange="renderRecords()"><option value="">All grades</option><option>A</option><option>B</option><option>C</option><option>D</option></select>
+    </div>
+  </div>
+  <div id="okbanner" class="hidden" style="background:#e8f5e9;border:1.5px solid #2e7d32;color:#2e7d32;border-radius:12px;padding:12px;font-weight:800;font-size:14px;margin-bottom:12px;text-align:center"></div>
+  <div id="reclist"></div>
+</div>
+
+<div id="view-summary" class="hidden">
+  <div class="card">
+    <h2>Totals</h2>
+    <div class="statgrid" id="statgrid"></div>
+  </div>
+  <div class="card">
+    <h2>Grades</h2>
+    <div id="gradebars"></div>
+  </div>
+  <div class="card">
+    <h2>Per-site progress</h2>
+    <div id="sitebars"></div>
+  </div>
+  <div class="card">
+    <h2>Export</h2>
+    <div class="btnrow">
+      <button class="btn light" onclick="exportCSV()">CSV</button>
+      <button class="btn" onclick="exportJSON()">JSON BACKUP</button>
+    </div>
+    <div class="savehint">CSV for the master Google Sheet / Siya costing. JSON includes photos - keep one per site day.</div>
+  </div>
+</div>
+
+</main>
+<script>
+var SITES=[
+ {d:"Mon 30 Nov",r:"Eastern Cape",n:"Western Thembuland"},
+ {d:"Tue 1 Dec",r:"Free State",n:"Maria Moroka"},
+ {d:"Wed 2 Dec",r:"Free State",n:"QwaQwa Guest House"},
+ {d:"Thu 3 Dec",r:"Free State",n:"Vredefort"},
+ {d:"Fri 4 Dec",r:"North West",n:"Manyane"},
+ {d:"Sun 7 Dec",r:"Limpopo",n:"The Oaks"},
+ {d:"Sun 7 Dec",r:"Limpopo",n:"Royal Khalanga"},
+ {d:"Tue 8 Dec",r:"Limpopo",n:"Ngovhe"},
+ {d:"Wed 9 Dec",r:"Limpopo",n:"Nandoni"},
+ {d:"Thu 10 Dec",r:"Limpopo",n:"Tisane"},
+ {d:"Fri 11 Dec",r:"Mpumalanga",n:"Mdluli Cultural Centre"},
+ {d:"Tue 15 Dec",r:"Northern Cape",n:"Rolfontein"},
+ {d:"standby",r:"Limpopo",n:"Mapate",st:1},
+ {d:"standby",r:"Limpopo",n:"Mtititi",st:1},
+ {d:"standby",r:"Limpopo",n:"Tshathogwe",st:1},
+ {d:"standby",r:"North West",n:"Lehurutshe Bird & Trophy Hunting",st:1}
+];
+var ROOMCHIPS=["Lobby","Guest Room","Restaurant","Bar","Kitchen","Conference / Exhibition","Lounge","Office","Ablution","Corridor","Outdoor","Store"];
+var CATCHIPS=["Seating","Table","Case goods","Bed","Soft furnishing","Outdoor","Custom / built-in","Other"];
+var GRADEDESC={A:"A: structurally sound, finish intact, fit for use",B:"B: fair - minor wear, functional, maintainable",C:"C: poor - visible damage, nearing end of life",D:"D: failed - unsafe or beyond economical repair"};
+var photos=[],items=[],grade="",flag=false,editItem=null;
+function load(){try{items=JSON.parse(localStorage.getItem("nydfc_items_np")||localStorage.getItem("nydfc_items_full")||localStorage.getItem("nydfc_items")||"[]")}catch(e){items=[]}}
+function save(){
+  var np=items.map(function(x){var c={},k;for(k in x){c[k]=x[k]}c.photos=[];return c});
+  try{localStorage.setItem("nydfc_items_np",JSON.stringify(np))}catch(e){}
+  idbSet("items",items).catch(function(e){
+    try{localStorage.setItem("nydfc_items_full",JSON.stringify(items));toast("Saved in compat mode")}
+    catch(e2){toast("Storage failed: "+(e&&e.name||"unknown")+" - tap JSON BACKUP now")}
+  });
+}
+function el(id){return document.getElementById(id)}
+var idbp=null;
+function idbOpen(){return new Promise(function(res,rej){var r=indexedDB.open("nydfc",1);r.onupgradeneeded=function(){r.result.createObjectStore("kv")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function idbSet(k,v){idbp=idbp||idbOpen();return idbp.then(function(db){return new Promise(function(res,rej){var tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)}})}).catch(function(e){idbp=null;throw e})}
+function idbGet(k){idbp=idbp||idbOpen();return idbp.then(function(db){return new Promise(function(res,rej){var rq=db.transaction("kv").objectStore("kv").get(k);rq.onsuccess=function(){res(rq.result)};rq.onerror=function(){rej(rq.error)}})})}
+function showTab(t){
+  ["capture","records","summary"].forEach(function(v){el("view-"+v).classList.toggle("hidden",v!==t)});
+  ["capture","records","summary"].forEach(function(v){el("tab-"+v).classList.toggle("active",v===t)});
+  if(t==="records")renderRecords(); if(t==="summary")renderSummary();
+}
+function init(){
+  load();
+  var s=el("f-site");var g={};SITES.forEach(function(x){(g[x.r]=g[x.r]||[]).push(x)});
+  Object.keys(g).forEach(function(r){
+    var og=document.createElement("optgroup");og.label=r;
+    g[r].forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n+(x.st?" (standby)":"")+" - "+x.d;og.appendChild(o)});
+    s.appendChild(og);
+  });
+  var fs=el("flt-site");SITES.forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n;fs.appendChild(o)});
+  mkChips(el("roomchips"),ROOMCHIPS,function(v,c){el("f-room").value=v;setOn(el("roomchips"),c)});
+  mkChips(el("catchips"),CATCHIPS,function(v,c){setOn(el("catchips"),c,v)},true);
+  el("f-photos").addEventListener("change",onPhotos);
+  el("f-action").addEventListener("change",function(){
+    el("reuphol").classList.toggle("hidden",this.value!=="Reupholster");
+    el("replacew").classList.toggle("hidden",this.value!=="Replace");
+  });
+  Array.prototype.forEach.call(el("grades").children,function(c){
+    c.addEventListener("click",function(){grade=c.getAttribute("data-g");setOn(el("grades"),c);el("gradedesc").textContent=GRADEDESC[grade]});
+  });
+}
+function mkChips(host,list,pick,multi){
+  list.forEach(function(v){
+    var c=document.createElement("div");c.className="chip"+(multi?" pink":"");c.textContent=v;
+    c.addEventListener("click",function(){pick(v,c)});host.appendChild(c);
+  });
+}
+function setOn(host,child,val){
+  Array.prototype.forEach.call(host.children,function(c){c.classList.remove("on")});
+  if(val===undefined||val)child.classList.add("on");
+}
+function toggleFlag(){flag=!flag;el("f-flag").classList.toggle("on",flag);}
+function compress(f,cb){
+  var rd=new FileReader();
+  rd.onload=function(){var im=new Image();im.onload=function(){
+    var mx=800,sc=Math.min(1,mx/Math.max(im.width,im.height));
+    var cv=document.createElement("canvas");cv.width=im.width*sc;cv.height=im.height*sc;
+    cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+    cb(cv.toDataURL("image/jpeg",0.55));
+  };im.src=rd.result};
+  rd.readAsDataURL(f);
+}
+function onPhotos(e){
+  var slot=photos;
+  Array.prototype.slice.call(e.target.files,0,6).forEach(function(f){
+    compress(f,function(data){if(photos===slot){photos.push(data);renderThumbs()}});
+  });
+  e.target.value="";
+}
+function renderThumbs(){
+  var h=el("photothumbs");h.innerHTML="";
+  photos.forEach(function(p,i){
+    var im=document.createElement("img");im.src=p;im.onclick=function(){photos.splice(i,1);renderThumbs()};h.appendChild(im);
+  });
+}
+function catPicked(){
+  var out=[];Array.prototype.forEach.call(el("catchips").children,function(c){if(c.classList.contains("on"))out.push(c.textContent)});return out.join(" / ");
+}
+function startEdit(x){
+  editItem=x;
+  el("f-site").value=x.site;
+  el("f-room").value=x.room;
+  el("f-desc").value=x.desc;
+  setOn(el("roomchips"),null,false);
+  Array.prototype.forEach.call(el("roomchips").children,function(c){if(c.textContent===x.room)c.classList.add("on")});
+  setOn(el("catchips"),null,false);
+  var cats=x.cat?x.cat.split(" / "):[];
+  Array.prototype.forEach.call(el("catchips").children,function(c){if(cats.indexOf(c.textContent)>=0)c.classList.add("on")});
+  el("f-qty").value=(x.qty===""||x.qty==null)?"":x.qty;el("f-group").value=x.group||"";
+  var parts=(x.dim||"").replace(" mm","").split(" x ");
+  el("f-w").value=parts[0]||"";el("f-d").value=parts[1]||"";el("f-h").value=parts[2]||"";
+  grade=x.grade||"";
+  var gc=null;
+  Array.prototype.forEach.call(el("grades").children,function(c){if(c.getAttribute("data-g")===grade)gc=c});
+  setOn(el("grades"),gc,gc?true:false);
+  el("gradedesc").textContent=GRADEDESC[grade]||GRADEDESC.A;
+  el("f-condnote").value=x.condnote||"";
+  flag=!!x.flag;el("f-flag").classList.toggle("on",flag);
+  el("f-action").value=x.action||"";
+  el("reuphol").classList.toggle("hidden",x.action!=="Reupholster");
+  el("replacew").classList.toggle("hidden",x.action!=="Replace");
+  el("f-fabric").value=x.fabric||"";el("f-replace").value=x.replacew||"";
+  photos=(x.photos||[]).slice();renderThumbs();
+  el("addbtn").textContent="UPDATE "+x.ref;
+  el("canceledit").classList.remove("hidden");
+  showTab("capture");
+  toast("Editing "+x.ref+" - change what you need, then Update");
+}
+function cancelEdit(){
+  editItem=null;
+  el("addbtn").textContent="ADD ITEM TO RECORD";
+  el("canceledit").classList.add("hidden");
+  toast("Edit cancelled");
+}
+function addItem(){
+  var site=el("f-site").value,room=el("f-room").value.trim(),desc=el("f-desc").value.trim();
+  if(!site){toast("Pick a site first");return}
+  if(!room){toast("Pick or type a room / space");return}
+  if(!grade){toast("Pick a condition grade (A-D)");return}
+  var ref;
+  if(editItem){ref=editItem.ref}
+  else{var n=items.filter(function(x){return x.site===site}).length+1;ref=site.split(" ")[0].toUpperCase()+"-"+n}
+  var w=el("f-w").value,dd=el("f-d").value,h=el("f-h").value;
+  var dim=[w,dd,h].filter(Boolean).join(" x ")+((w||dd||h)?" mm":"");
+  var rec={ref:ref,date:editItem?editItem.date:new Date().toISOString().slice(0,10),site:site,room:room,desc:desc,cat:catPicked(),qty:(el("f-qty").value.trim()===""?"":parseInt(el("f-qty").value,10)),group:el("f-group").value.trim(),dim:dim,grade:grade,condnote:el("f-condnote").value.trim(),flag:flag,action:el("f-action").value,fabric:el("f-fabric").value.trim(),replacew:el("f-replace").value.trim(),photos:photos.slice()};
+  if(editItem){items.splice(items.indexOf(editItem),1)}
+  items.push(rec);
+  save();
+  editItem=null;
+  showTab("records");
+  var ob=el("okbanner");ob.textContent=ref+" logged successfully - form is clear for the next item";ob.classList.remove("hidden");
+  clearTimeout(ob._h);ob._h=setTimeout(function(){ob.classList.add("hidden")},5000);
+  toast(ref+" logged");
+  try{
+    photos=[];el("f-room").value="";el("f-desc").value="";el("f-qty").value="";el("f-group").value="";el("f-w").value="";el("f-d").value="";el("f-h").value="";el("f-condnote").value="";el("f-action").value="";el("f-fabric").value="";el("f-replace").value="";
+    el("reuphol").classList.add("hidden");el("replacew").classList.add("hidden");
+    grade="";flag=false;el("f-flag").classList.remove("on");
+    setOn(el("roomchips"),null,false);setOn(el("catchips"),null,false);setOn(el("grades"),null,false);
+    el("gradedesc").textContent=GRADEDESC.A;
+    el("addbtn").textContent="ADD ITEM TO RECORD";el("canceledit").classList.add("hidden");
+    renderThumbs();
+  }catch(err){}
+}
+function renderRecords(){
+  var fs=el("flt-site").value,fg=el("flt-grade").value,host=el("reclist");host.innerHTML="";
+  var list=items.filter(function(x){return (!fs||x.site===fs)&&(!fg||x.grade===fg)});
+  if(!list.length){host.innerHTML='<div class="empty">No items yet. Capture some on the Capture tab.</div>';return}
+  list.forEach(function(x){
+    var d=document.createElement("div");d.className="rec";
+    var badges='<span class="badge" style="background:'+(x.grade==="A"?"#2e7d32":x.grade==="B"?"#f9a825":x.grade==="C"?"#ef6c00":"#c62828")+'">'+x.grade+"</span>";
+    if(x.flag)badges+='<span class="badge" style="background:#e75480">GRADING</span>';
+    if(x.action)badges+='<span class="badge" style="background:#111">'+x.action+"</span>";
+    d.innerHTML='<div class="top"><span class="ref">'+x.ref+"</span><span><button class='edt'>edit</button><button class='del' data-r='"+x.ref+"'>delete</button></span></div><div class='desc'>"+esc(x.desc)+" "+badges+"</div><div class='meta'>"+esc(x.site)+" - "+esc(x.room)+((x.qty!==""&&x.qty!=null)?" - qty "+x.qty:"")+(x.cat?" - "+esc(x.cat):"")+(x.dim?" - "+esc(x.dim):"")+"</div>"+(x.condnote?"<div class='meta'>"+esc(x.condnote)+"</div>":"")+(x.fabric?"<div class='meta'>Reupholster with: "+esc(x.fabric)+"</div>":"")+(x.replacew?"<div class='meta'>Replace with: "+esc(x.replacew)+"</div>":"");
+    var tr=document.createElement("div");tr.className="thumbrow";
+    (x.photos||[]).forEach(function(p){var im=document.createElement("img");im.src=p;tr.appendChild(im)});
+    d.appendChild(tr);
+    d.querySelector(".edt").addEventListener("click",function(){startEdit(x)});
+    d.querySelector(".del").addEventListener("click",function(){
+      var b=this;
+      if(b.classList.contains("armed")){items=items.filter(function(y){return y.ref!==x.ref||y.date!==x.date});save();renderRecords();toast(x.ref+" deleted");return}
+      b.classList.add("armed");b.textContent="tap again";
+      setTimeout(function(){b.classList.remove("armed");b.textContent="delete"},5000);
+    });
+    host.appendChild(d);
+  });
+}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function renderSummary(){
+  var sg=el("statgrid");
+  var byGrade={A:0,B:0,C:0,D:0},bySite={},byAction={};
+  items.forEach(function(x){byGrade[x.grade]=(byGrade[x.grade]||0)+1;bySite[x.site]=(bySite[x.site]||0)+1;if(x.action)byAction[x.action]=(byAction[x.action]||0)+1});
+  sg.innerHTML='<div class="stat"><div class="n">'+items.length+'</div><div class="l">Items logged</div></div><div class="stat"><div class="n">'+Object.keys(bySite).length+'</div><div class="l">Sites started</div></div><div class="stat"><div class="n">'+(byGrade.C+byGrade.D)+'</div><div class="l">Grade C+D (action)</div></div><div class="stat"><div class="n">'+items.filter(function(x){return x.flag}).length+'</div><div class="l">Grading risks</div></div>';
+  var gh=el("gradebars");gh.innerHTML="";
+  ["A","B","C","D"].forEach(function(g){
+    gh.innerHTML+='<div class="siteprog"><div class="row"><span>Grade '+g+"</span><span>"+byGrade[g]+"</span></div><div class='bar'><i style='width:"+(items.length?Math.round(100*byGrade[g]/items.length):0)+"%'></i></div></div>";
+  });
+  var sh=el("sitebars");sh.innerHTML="";
+  var ordered=SITES.filter(function(s){return !s.st}).concat(SITES.filter(function(s){return s.st}));
+  ordered.forEach(function(s){
+    var n=bySite[s.n]||0;
+    sh.innerHTML+='<div class="siteprog"><div class="row"><span>'+s.n+"</span><span>"+n+" items</span></div><div class='bar'><i style='width:"+Math.min(100,n*5)+"%'></i></div></div>";
+  });
+}
+function fallbackDL(name,mime,data){
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove();
+}
+function download(name,mime,data){
+  var done=false;
+  try{
+    var f=new File([data],name,{type:mime});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      navigator.share({files:[f]}).then(function(){done=true;toast("Shared - save it to Files or Drive")}).catch(function(e){if(!done&&e&&e.name!=="AbortError"){fallbackDL(name,mime,data)}});
+      return;
+    }
+  }catch(e){}
+  fallbackDL(name,mime,data);
+  toast("Saved to your Downloads");
+}
+function toast(m){
+  var t=document.getElementById("toast");t.textContent=m;t.classList.add("show");
+  clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2600);
+}
+function exportCSV(){
+  if(!items.length){toast("Nothing to export yet");return}
+  var head=["Ref","Date","Site","Room","Item","Category","Qty","Dimensions","Group","Condition grade","Condition note","Grading risk","Recommendation","Reupholster spec","Replace spec","Item photos","Site photo","Room photo"];
+  var rows=items.map(function(x){return [x.ref,x.date,x.site,x.room,x.desc,x.cat,x.qty,x.dim,x.group,x.grade,x.condnote,x.flag?"YES":"",x.action,x.fabric,x.replacew,(x.photos||[]).length+" photo(s)","",""]});
+  var csv=head.map(function(h){return '"'+h+'"'}).join(",")+"\n"+rows.map(function(r){return r.map(function(c){return '"'+String(c==null?"":c).replace(/"/g,'""')+'"'}).join(",")}).join("\n");
+  download("9yd-furniture-capture-"+new Date().toISOString().slice(0,10)+".csv","text/csv",csv);
+}
+function exportJSON(){
+  if(!items.length){toast("Nothing to back up yet");return}
+  download("9yd-furniture-capture-backup-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify({items:items}));
+}
+init();
+idbGet("items").then(function(v){
+  if(v&&v.length>=items.length&&v.length){items=v;renderRecords();renderSummary();if(items.length)toast(items.length+" records with photos restored")}
+}).catch(function(){});
+</script>
+</body>
+</html>
