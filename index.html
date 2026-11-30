@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.2 30 Nov</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.5 30 Nov</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -110,10 +110,11 @@
     <label for="f-bld">BUILDING (e.g. B05)</label>
     <input type="text" id="f-bld" list="bldlist" placeholder="Pick or type, e.g. B05" autocomplete="off" onchange="renderBldThumbs()">
     <datalist id="bldlist"></datalist>
-    <label for="f-bldphoto">BUILDING PHOTO (outside / context)</label>
+    <div id="bldkeyhint" class="savehint"></div>
+    <label for="f-bldphoto">BUILDING PHOTO (outside / context) - add as many as you like</label>
     <input type="file" id="f-bldphoto" accept="image/*" multiple onchange="onBldPhotos(this)">
     <div id="bldthumbs" class="photos"></div>
-    <label for="f-room">AREA / ROOM - leave blank if the building IS the unit (rondavel)</label>
+    <label for="f-room">AREA / ROOM - leave blank if the building IS the unit</label>
     <input type="text" id="f-room" list="roomlist" placeholder="Pick a room chip or type">
     <datalist id="roomlist">
       <option>Lobby / Reception</option><option>Guest Room</option><option>Restaurant</option><option>Bar</option><option>Kitchen</option><option>Conference / Exhibition</option><option>Lounge</option><option>Office</option><option>Ablution</option><option>Corridor</option><option>Outdoor / Patio</option><option>Store</option><option>Other</option>
@@ -191,6 +192,22 @@
     </div>
   </div>
   <div id="okbanner" class="hidden" style="background:#e8f5e9;border:1.5px solid #2e7d32;color:#2e7d32;border-radius:12px;padding:12px;font-weight:800;font-size:14px;margin-bottom:12px;text-align:center"></div>
+  <div class="card">
+    <button class="btn light" id="dup-btn" onclick="toggleDup()">DUPLICATE A ROOM / UNIT</button>
+    <div id="duppanel" class="hidden" style="margin-top:10px">
+      <label for="dup-frombld">FROM building (copied room)</label>
+      <input type="text" id="dup-frombld" list="bldlist" placeholder="e.g. B09">
+      <label for="dup-fromarea">FROM area (leave blank if the building IS the unit)</label>
+      <input type="text" id="dup-fromarea" list="roomlist" placeholder="e.g. GR01 or blank">
+      <label for="dup-tobld">TO building (new copy)</label>
+      <input type="text" id="dup-tobld" list="bldlist" placeholder="e.g. B10">
+      <label for="dup-toarea">TO area (usually same as FROM, or blank)</label>
+      <input type="text" id="dup-toarea" list="roomlist" placeholder="e.g. GR01 or blank">
+      <button class="btn light" id="dup-check" onclick="dupCheck()">CHECK HOW MANY</button>
+      <button class="btn" id="dup-go" onclick="dupGo()" disabled style="opacity:.4">COPY ITEMS</button>
+      <div id="dupmsg" class="savehint">Uses the site selected in the CAPTURE form. Photos come along. Codes renumber automatically.</div>
+    </div>
+  </div>
   <div id="reclist"></div>
 </div>
 
@@ -292,8 +309,8 @@ var SITES=[
  {c:"TSH",d:"standby",r:"Limpopo",n:"Tshathogwe",st:1},
  {c:"LBH",d:"standby",r:"North West",n:"Lehurutshe Bird & Trophy Hunting",st:1}
 ];
-var ROOMCHIPS=["Lobby","Guest Room","Restaurant","Bar","Kitchen","Conference / Exhibition","Lounge","Office","Ablution","Corridor","Outdoor","Store"];
-var CATCHIPS=["Seating","Table","Case goods","Bed","Soft furnishing","Outdoor","Custom / built-in","Other"];
+var ROOMCHIPS=["General (benches, bins)","Lobby","Guest Room","Restaurant","Bar","Kitchen","Conference / Exhibition","Lounge","Office","Ablution","Corridor","Outdoor","Store"];
+var CATCHIPS=["Seating","Table","Lighting","Decor","Case goods","Bed","Soft furnishing","Outdoor","Custom / built-in","Other"];
 var GRADEDESC={A:"A: structurally sound, finish intact, fit for use",B:"B: fair - minor wear, functional, maintainable",C:"C: poor - visible damage, nearing end of life",D:"D: failed - unsafe or beyond economical repair"};
 var photos=[],items=[],grade="",flag=false,editItem=null,isNew=false;
 function load(){loadBldPhotos();try{items=JSON.parse(localStorage.getItem("nydfc_items_np")||localStorage.getItem("nydfc_items_full")||localStorage.getItem("nydfc_items")||"[]")}catch(e){items=[]}}
@@ -329,8 +346,10 @@ function init(){
     g[r].forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n+(x.st?" (standby)":"")+" - "+x.d;og.appendChild(o)});
     s.appendChild(og);
   });
+  try{var lastSite=localStorage.getItem("nydfc_lastsite");if(lastSite){s.value=lastSite}}catch(e){}
+  s.addEventListener("change",function(){try{localStorage.setItem("nydfc_lastsite",s.value)}catch(e){}renderBldThumbs()});
   var fs=el("flt-site");SITES.forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n;fs.appendChild(o)});
-  mkChips(el("roomchips"),ROOMCHIPS,function(v,c){el("f-room").value=v;setOn(el("roomchips"),c)});
+  mkChips(el("roomchips"),ROOMCHIPS,function(v,c){if(c.classList.contains("on")){el("f-room").value="";setOn(el("roomchips"),c,false)}else{el("f-room").value=v;setOn(el("roomchips"),c)}});
   mkChips(el("catchips"),CATCHIPS,function(v,c){setOn(el("catchips"),c,v)},true);
   el("f-photos").addEventListener("change",onPhotos);
   el("f-action").addEventListener("change",function(){
@@ -443,6 +462,57 @@ function addItem(){
     el("addbtn").textContent="ADD ITEM TO RECORD";el("canceledit").classList.add("hidden");
     renderThumbs();
   }catch(err){}
+}
+function toggleDup(){var p=el("duppanel");p.classList.toggle("hidden")}
+function dupMatches(){
+  var site=el("f-site").value;
+  var fb=normBld(el("dup-frombld").value);
+  var fa=roomCode(el("dup-fromarea").value);
+  var tb=normBld(el("dup-tobld").value);
+  var ta=roomCode(el("dup-toarea").value);
+  return{site:site,fb:fb,fa:fa,tb:tb,ta:ta}
+}
+function dupFilter(m){
+  return items.filter(function(x){
+    if(x.site!==m.site)return false;
+    if(normBld(x.bld)!==m.fb&&String(x.bld||"").toUpperCase()!==m.fb)return false;
+    var xr=roomCode(x.room);
+    if(m.fa&&xr!==m.fa)return false;
+    if(!m.fa&&xr)return false;
+    return true
+  });
+}
+function dupCheck(){
+  var m=dupMatches();
+  var msg=el("dupmsg"),go=el("dup-go");
+  if(!m.site||!m.fb||!m.tb){msg.textContent="Pick the site in CAPTURE, and fill FROM and TO buildings.";go.disabled=true;go.style.opacity=.4;return}
+  if(m.fb===m.tb&&m.fa===m.ta){msg.textContent="FROM and TO are the same room - nothing to copy.";go.disabled=true;go.style.opacity=.4;return}
+  var n=dupFilter(m).length;
+  if(!n){msg.textContent="No items found for that FROM room on "+m.site+". Check the building number.";go.disabled=true;go.style.opacity=.4;return}
+  msg.textContent=n+" item(s) will be copied from "+m.fb+(m.fa?" "+m.fa:"")+" to "+m.tb+(m.ta?" "+m.ta:"")+". New codes, same photos and notes. Tap COPY ITEMS to run.";
+  go.disabled=false;go.style.opacity=1
+}
+function dupGo(){
+  var m=dupMatches();
+  var src=dupFilter(m);
+  if(!src.length)return;
+  var today=new Date().toISOString().slice(0,10);
+  var added=0;
+  src.forEach(function(x){
+    var ref=nextRef(m.site,m.tb,m.ta?roomLabel(m.ta):"",false);
+    var copy={};
+    for(var k in x)copy[k]=x[k];
+    copy.ref=ref;copy.bld=m.tb;copy.room=m.ta?roomLabel(m.ta):x.room;copy.date=today;
+    items.push(copy);added++
+  });
+  save();renderRecords();
+  var b=el("okbanner");b.textContent=added+" item(s) copied to "+m.tb+(m.ta?" "+m.ta:"")+". Check the list below.";b.classList.remove("hidden");
+  el("dup-go").disabled=true;el("dup-go").style.opacity=.4;
+  el("dupmsg").textContent="Done. FROM room unchanged - copy another unit now, or close this panel.";
+}
+function roomLabel(code){
+  var m={GEN:"General",LOB:"Lobby",REC:"Reception",RST:"Restaurant",DIN:"Dining",BAR:"Bar",KIT:"Kitchen",CNF:"Conference",LNG:"Lounge",OFC:"Office",ABL:"Ablution",BTH:"Bathroom",COR:"Corridor",OUT:"Outdoor",STO:"Store",VER:"Verandah",POL:"Pool"};
+  return m[code]||code
 }
 function renderRecords(){
   var fs=el("flt-site").value,fg=el("flt-grade").value,host=el("reclist");host.innerHTML="";
@@ -689,13 +759,15 @@ function renderShared(list,host){
 
 
 // ---------- Item numbering + restore (v13) ----------
-var ROOMWORDS=[["guest room","GR"],["chalet","GR"],["suite","GR"],["lobby","LOB"],["reception","REC"],
+var ROOMWORDS=[["general","GEN"],["guest room","GR"],["chalet","GR"],["suite","GR"],["lobby","LOB"],["reception","REC"],
  ["restaurant","RST"],["dining","DIN"],["bar","BAR"],["kitchen","KIT"],["conference","CNF"],["exhibition","CNF"],
  ["lounge","LNG"],["office","OFC"],["ablution","ABL"],["bathroom","BTH"],["toilet","BTH"],["corridor","COR"],
  ["outdoor","OUT"],["terrace","OUT"],["store","STO"],["storage","STO"],["verandah","VER"],["pool","POL"]];
 function roomCode(room){
   var r=String(room||"").toLowerCase().trim();
   if(!r)return"";
+  var ascode=r.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(/^[A-Z]{3}[0-9]{0,2}$/.test(ascode))return ascode;
   var num=(r.match(/(\d+)\s*$/)||r.match(/\b(\d+)\b/)||[,""])[1];
   var base="";
   for(var i=0;i<ROOMWORDS.length;i++){if(r.indexOf(ROOMWORDS[i][0])>=0){base=ROOMWORDS[i][1];break}}
@@ -736,7 +808,11 @@ function restoreBackup(inp){
 var bldPhotos={};
 function bldKey(){var b=normBld(el("f-bld").value)||"B01";return el("f-site").value+"|"+b}
 function onBldPhotos(e){var k=bldKey();if(!bldPhotos[k])bldPhotos[k]=[];Array.prototype.slice.call(e.target.files,0,6).forEach(function(f){compress(f,function(d){bldPhotos[k].push(d);renderBldThumbs();saveBldPhotos()})});e.target.value=""}
-function renderBldThumbs(){var k=bldKey();var host=el("bldthumbs");host.innerHTML="";(bldPhotos[k]||[]).forEach(function(p){var im=document.createElement("img");im.src=p;host.appendChild(im)})}
+function renderBldThumbs(){
+  var k=bldKey();var host=el("bldthumbs");host.innerHTML="";(bldPhotos[k]||[]).forEach(function(p){var im=document.createElement("img");im.src=p;host.appendChild(im)});
+  var hint=el("bldkeyhint");if(hint){var n=(bldPhotos[k]||[]).length;var b=k.split("|")[1];
+  hint.textContent="Photos attach to: "+b+" - "+k.split("|")[0]+" ("+n+" saved)"+(b==="B01"&&el("f-bld").value.trim()===""?" - type the building number first if it is not B01":"");}
+}
 function saveBldPhotos(){try{localStorage.setItem("nydfc_bldphotos",JSON.stringify(bldPhotos))}catch(e){}idbSet("bldphotos",bldPhotos).catch(function(){})}
 function loadBldPhotos(){idbGet("bldphotos").then(function(v){if(v&&typeof v==="object"){bldPhotos=v;renderBldThumbs()}}).catch(function(){try{var v=JSON.parse(localStorage.getItem("nydfc_bldphotos")||"{}");if(v){bldPhotos=v;renderBldThumbs()}}catch(e2){}})}
 function restoreArm(){var b=el("rs-arm");b.classList.remove("armed");b.textContent="RESTORE FROM BACKUP";b.onclick=restoreArm;}
