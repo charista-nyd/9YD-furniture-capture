@@ -80,6 +80,7 @@
 
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111111;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:99;max-width:85vw;text-align:center}
   #toast.show{opacity:.95}
+  .btn.armed{background:var(--warn);color:#fff}
   .rec .del.armed{background:var(--warn);color:#fff;border-radius:8px}
   .rec .edt{background:none;border:none;color:var(--maroon);font-size:12px;font-weight:700;padding:2px 6px}
   img.armed{opacity:.45;outline:3px solid var(--warn)}
@@ -89,11 +90,13 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v10 28 Nov</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.1 30 Nov</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
     <button id="tab-summary" onclick="showTab('summary')">SUMMARY</button>
+    <button id="tab-reconcile" onclick="showTab('reconcile')">RECONCILE</button>
+    <button id="tab-shared" onclick="showTab('shared');loadShared(true)">SHARED</button>
   </nav>
 </header>
 <main>
@@ -104,7 +107,13 @@
     <h2>Where &amp; What</h2>
     <label for="f-site">Site</label>
     <select id="f-site"></select>
-    <label for="f-room">Room / Space</label>
+    <label for="f-bld">BUILDING (e.g. B05)</label>
+    <input type="text" id="f-bld" list="bldlist" placeholder="Pick or type, e.g. B05" autocomplete="off" onchange="renderBldThumbs()">
+    <datalist id="bldlist"></datalist>
+    <label for="f-bldphoto">BUILDING PHOTO (outside / context)</label>
+    <input type="file" id="f-bldphoto" accept="image/*" multiple onchange="onBldPhotos(this)">
+    <div id="bldthumbs" class="photos"></div>
+    <label for="f-room">AREA / ROOM - leave blank if the building IS the unit (rondavel)</label>
     <input type="text" id="f-room" list="roomlist" placeholder="Pick a room chip or type">
     <datalist id="roomlist">
       <option>Lobby / Reception</option><option>Guest Room</option><option>Restaurant</option><option>Bar</option><option>Kitchen</option><option>Conference / Exhibition</option><option>Lounge</option><option>Office</option><option>Ablution</option><option>Corridor</option><option>Outdoor / Patio</option><option>Store</option><option>Other</option>
@@ -147,9 +156,10 @@
 
   <div class="card">
     <h2>Recommendation</h2>
+    <button class="btn light" id="f-isnew" onclick="toggleIsNew()">NEW ITEM (ADDED, NOT EXISTING)</button>
     <select id="f-action">
       <option value="">- pick one -</option>
-      <option>Retain</option><option>Clean / maintain</option><option>Repair</option><option>Reupholster</option><option>Relocate / repurpose</option><option>Replace</option>
+      <option>Retain</option><option>Clean / maintain</option><option>Repair</option><option>Reupholster</option><option>Relocate / repurpose</option><option>Replace</option><option>Missing - log gap</option>
     </select>
     <div id="reuphol" class="hidden">
       <label for="f-fabric">Reupholster with (fabric spec)</label>
@@ -201,38 +211,88 @@
     <h2>Export</h2>
     <div class="btnrow">
       <button class="btn light" onclick="exportCSV()">CSV</button>
-      <button class="btn" onclick="exportJSON()">JSON BACKUP</button>
+      <button class="btn" onclick="exportJSON()">JSON BACKUP</button><input type="file" id="rs-file" accept=".json,application/json" class="hidden" onchange="restoreBackup(this)">
+    <button class="btn light" id="rs-arm" onclick="document.getElementById('rs-file').click()">RESTORE FROM BACKUP</button>
     </div>
     <div class="savehint">CSV for the master Google Sheet / Siya costing. JSON includes photos - keep one per site day.</div>
+  </div>
+</div>
+
+<div id="view-shared" class="hidden">
+  <div class="card">
+    <h2>Publish a shared snapshot</h2>
+    <div class="savehint">Pick the site day to publish (with photos), export the file, then upload it to the GitHub repo as snapshot.json next to the app. The team opens the same link and sees it under Shared.</div>
+    <label for="sh-site">Site to publish</label>
+    <select id="sh-site"></select>
+    <button class="btn" id="sh-export" onclick="exportSnapshot()">EXPORT SNAPSHOT</button>
+  </div>
+  <div class="card">
+    <h2>Shared captures (read-only)</h2>
+    <div class="btnrow"><button class="btn light" onclick="loadShared()">RELOAD SNAPSHOT</button></div>
+    <div class="savehint" id="sh-info"></div>
+    <div id="sharedlist"></div>
+  </div>
+</div>
+
+<div id="view-reconcile" class="hidden">
+  <div class="card">
+    <h2>Reconcile: capture vs Rayon vs costing</h2>
+    <div class="savehint">Export the Rayon FF&amp;E schedule table as CSV (Tables panel, three-dot menu, Export). Optional: the costing workbook FF&amp;E Schedule sheet saved as CSV. Everything matches on the Item Code / Ref and stays on this device.</div>
+    <label for="rec-file1">Rayon schedule CSV</label>
+    <input type="file" id="rec-file1" accept=".csv,text/csv" onchange="recFileChosen(1)">
+    <div id="rec-map1" class="hidden">
+      <label for="rec-map1-code">Code column</label>
+      <select id="rec-map1-code" onchange="recRun()"></select>
+      <label for="rec-map1-qty">Qty column</label>
+      <select id="rec-map1-qty" onchange="recRun()"></select>
+      <label for="rec-map1-grade">Grade column (optional)</label>
+      <select id="rec-map1-grade" onchange="recRun()"></select>
+      <label for="rec-map1-action">Action column (optional)</label>
+      <select id="rec-map1-action" onchange="recRun()"></select>
+    </div>
+    <label for="rec-file2">Costing sheet CSV (optional)</label>
+    <input type="file" id="rec-file2" accept=".csv,text/csv" onchange="recFileChosen(2)">
+    <div id="rec-map2" class="hidden">
+      <label for="rec-map2-code">Code column</label>
+      <select id="rec-map2-code" onchange="recRun()"></select>
+      <label for="rec-map2-qty">Qty column</label>
+      <select id="rec-map2-qty" onchange="recRun()"></select>
+      <label for="rec-map2-grade">Grade column (optional)</label>
+      <select id="rec-map2-grade" onchange="recRun()"></select>
+      <label for="rec-map2-action">Action column (optional)</label>
+      <select id="rec-map2-action" onchange="recRun()"></select>
+    </div>
+    <div class="statgrid" id="rec-stats"></div>
+    <div id="rec-results"></div>
   </div>
 </div>
 
 </main>
 <script>
 var SITES=[
- {d:"Mon 30 Nov",r:"Eastern Cape",n:"Western Thembuland"},
- {d:"Tue 1 Dec",r:"Free State",n:"Maria Moroka"},
- {d:"Wed 2 Dec",r:"Free State",n:"QwaQwa Guest House"},
- {d:"Thu 3 Dec",r:"Free State",n:"Vredefort"},
- {d:"Fri 4 Dec",r:"North West",n:"Manyane"},
- {d:"Sun 7 Dec",r:"Limpopo",n:"The Oaks"},
- {d:"Sun 7 Dec",r:"Limpopo",n:"Royal Khalanga"},
- {d:"Tue 8 Dec",r:"Limpopo",n:"Ngovhe"},
- {d:"Wed 9 Dec",r:"Limpopo",n:"Nandoni"},
- {d:"Thu 10 Dec",r:"Limpopo",n:"Tisane"},
- {d:"Fri 11 Dec",r:"Mpumalanga",n:"Mdluli Cultural Centre"},
- {d:"Tue 15 Dec",r:"Northern Cape",n:"Rolfontein"},
- {d:"standby",r:"Limpopo",n:"Mapate",st:1},
- {d:"standby",r:"Limpopo",n:"Mtititi",st:1},
- {d:"standby",r:"Limpopo",n:"Tshathogwe",st:1},
- {d:"standby",r:"North West",n:"Lehurutshe Bird & Trophy Hunting",st:1}
+ {c:"WTB",d:"Mon 30 Nov",r:"Eastern Cape",n:"Western Thembuland"},
+ {c:"MMK",d:"Tue 1 Dec",r:"Free State",n:"Maria Moroka"},
+ {c:"QQW",d:"Wed 2 Dec",r:"Free State",n:"QwaQwa Guest House"},
+ {c:"VDF",d:"Thu 3 Dec",r:"Free State",n:"Vredefort"},
+ {c:"MAN",d:"Fri 4 Dec",r:"North West",n:"Manyane"},
+ {c:"OAK",d:"Sun 7 Dec",r:"Limpopo",n:"The Oaks"},
+ {c:"RKH",d:"Sun 7 Dec",r:"Limpopo",n:"Royal Khalanga"},
+ {c:"NGV",d:"Tue 8 Dec",r:"Limpopo",n:"Ngovhe"},
+ {c:"NDN",d:"Wed 9 Dec",r:"Limpopo",n:"Nandoni"},
+ {c:"TIS",d:"Thu 10 Dec",r:"Limpopo",n:"Tisane"},
+ {c:"MCC",d:"Fri 11 Dec",r:"Mpumalanga",n:"Mdluli Cultural Centre"},
+ {c:"ROL",d:"Tue 15 Dec",r:"Northern Cape",n:"Rolfontein"},
+ {c:"MAP",d:"standby",r:"Limpopo",n:"Mapate",st:1},
+ {c:"MTI",d:"standby",r:"Limpopo",n:"Mtititi",st:1},
+ {c:"TSH",d:"standby",r:"Limpopo",n:"Tshathogwe",st:1},
+ {c:"LBH",d:"standby",r:"North West",n:"Lehurutshe Bird & Trophy Hunting",st:1}
 ];
 var ROOMCHIPS=["Lobby","Guest Room","Restaurant","Bar","Kitchen","Conference / Exhibition","Lounge","Office","Ablution","Corridor","Outdoor","Store"];
 var CATCHIPS=["Seating","Table","Case goods","Bed","Soft furnishing","Outdoor","Custom / built-in","Other"];
 var GRADEDESC={A:"A: structurally sound, finish intact, fit for use",B:"B: fair - minor wear, functional, maintainable",C:"C: poor - visible damage, nearing end of life",D:"D: failed - unsafe or beyond economical repair"};
-var photos=[],items=[],grade="",flag=false,editItem=null;
-function load(){try{items=JSON.parse(localStorage.getItem("nydfc_items_np")||localStorage.getItem("nydfc_items_full")||localStorage.getItem("nydfc_items")||"[]")}catch(e){items=[]}}
-function save(){
+var photos=[],items=[],grade="",flag=false,editItem=null,isNew=false;
+function load(){loadBldPhotos();try{items=JSON.parse(localStorage.getItem("nydfc_items_np")||localStorage.getItem("nydfc_items_full")||localStorage.getItem("nydfc_items")||"[]")}catch(e){items=[]}}
+function save(){saveBldPhotos();
   var np=items.map(function(x){var c={},k;for(k in x){c[k]=x[k]}c.photos=[];return c});
   try{localStorage.setItem("nydfc_items_np",JSON.stringify(np))}catch(e){}
   idbSet("items",items).catch(function(e){
@@ -246,12 +306,18 @@ function idbOpen(){return new Promise(function(res,rej){var r=indexedDB.open("ny
 function idbSet(k,v){idbp=idbp||idbOpen();return idbp.then(function(db){return new Promise(function(res,rej){var tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)}})}).catch(function(e){idbp=null;throw e})}
 function idbGet(k){idbp=idbp||idbOpen();return idbp.then(function(db){return new Promise(function(res,rej){var rq=db.transaction("kv").objectStore("kv").get(k);rq.onsuccess=function(){res(rq.result)};rq.onerror=function(){rej(rq.error)}})})}
 function showTab(t){
-  ["capture","records","summary"].forEach(function(v){el("view-"+v).classList.toggle("hidden",v!==t)});
-  ["capture","records","summary"].forEach(function(v){el("tab-"+v).classList.toggle("active",v===t)});
+  ["capture","records","summary","reconcile","shared"].forEach(function(v){el("view-"+v).classList.toggle("hidden",v!==t)});
+  ["capture","records","summary","reconcile","shared"].forEach(function(v){el("tab-"+v).classList.toggle("active",v===t)});
   if(t==="records")renderRecords(); if(t==="summary")renderSummary();
 }
 function init(){
   load();
+  var bl=el("bldlist");
+  for(var bi=1;bi<=26;bi++){var bo=document.createElement("option");bo.value="B"+("0"+bi).slice(-2);bl.appendChild(bo)}
+  var shs=el("sh-site");
+  var o=document.createElement("option");o.value="";o.textContent="- pick a site day -";shs.appendChild(o);
+  SITES.filter(function(x){return !x.st}).forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n+" ("+x.d+")";shs.appendChild(o)});
+  var oa=document.createElement("option");oa.value="__ALL__";oa.textContent="All sites - summary, no photos";shs.appendChild(oa);
   var s=el("f-site");var g={};SITES.forEach(function(x){(g[x.r]=g[x.r]||[]).push(x)});
   Object.keys(g).forEach(function(r){
     var og=document.createElement("optgroup");og.label=r;
@@ -338,7 +404,7 @@ function startEdit(x){
   toast("Editing "+x.ref+" - change what you need, then Update");
 }
 function cancelEdit(){
-  editItem=null;
+  editItem=null;resetNew();
   el("addbtn").textContent="ADD ITEM TO RECORD";
   el("canceledit").classList.add("hidden");
   toast("Edit cancelled");
@@ -348,22 +414,23 @@ function addItem(){
   if(!site){toast("Pick a site first");return}
   if(!room){toast("Pick or type a room / space");return}
   if(!grade){toast("Pick a condition grade (A-D)");return}
+  var bld=normBld(el("f-bld").value);
   var ref;
   if(editItem){ref=editItem.ref}
-  else{var n=items.filter(function(x){return x.site===site}).length+1;ref=site.split(" ")[0].toUpperCase()+"-"+n}
+  else{ref=nextRef(site,bld,room,isNew)}
   var w=el("f-w").value,dd=el("f-d").value,h=el("f-h").value;
   var dim=[w,dd,h].filter(Boolean).join(" x ")+((w||dd||h)?" mm":"");
-  var rec={ref:ref,date:editItem?editItem.date:new Date().toISOString().slice(0,10),site:site,room:room,desc:desc,cat:catPicked(),qty:(el("f-qty").value.trim()===""?"":parseInt(el("f-qty").value,10)),group:el("f-group").value.trim(),dim:dim,grade:grade,condnote:el("f-condnote").value.trim(),flag:flag,action:el("f-action").value,fabric:el("f-fabric").value.trim(),replacew:el("f-replace").value.trim(),photos:photos.slice()};
+  var rec={ref:ref,date:editItem?editItem.date:new Date().toISOString().slice(0,10),site:site,room:room,desc:desc,cat:catPicked(),qty:(el("f-qty").value.trim()===""?"":parseInt(el("f-qty").value,10)),group:el("f-group").value.trim(),dim:dim,grade:grade,condnote:el("f-condnote").value.trim(),flag:flag,action:el("f-action").value,fabric:el("f-fabric").value.trim(),replacew:el("f-replace").value.trim(),photos:photos.slice(),bld:bld};
   if(editItem){items.splice(items.indexOf(editItem),1)}
   items.push(rec);
   save();
-  editItem=null;
+  editItem=null;resetNew();
   showTab("records");
   var ob=el("okbanner");ob.textContent=ref+" logged successfully - form is clear for the next item";ob.classList.remove("hidden");
   clearTimeout(ob._h);ob._h=setTimeout(function(){ob.classList.add("hidden")},5000);
   toast(ref+" logged");
   try{
-    photos=[];el("f-room").value="";el("f-desc").value="";el("f-qty").value="";el("f-group").value="";el("f-w").value="";el("f-d").value="";el("f-h").value="";el("f-condnote").value="";el("f-action").value="";el("f-fabric").value="";el("f-replace").value="";
+    photos=[];el("f-room").value="";el("f-bld").value="";el("f-desc").value="";el("f-qty").value="";el("f-group").value="";el("f-w").value="";el("f-d").value="";el("f-h").value="";el("f-condnote").value="";el("f-action").value="";el("f-fabric").value="";el("f-replace").value="";
     el("reuphol").classList.add("hidden");el("replacew").classList.add("hidden");
     grade="";flag=false;el("f-flag").classList.remove("on");
     setOn(el("roomchips"),null,false);setOn(el("catchips"),null,false);setOn(el("grades"),null,false);
@@ -442,6 +509,231 @@ function exportJSON(){
   if(!items.length){toast("Nothing to back up yet");return}
   download("9yd-furniture-capture-backup-"+new Date().toISOString().slice(0,10)+".json","application/json",JSON.stringify({items:items}));
 }
+
+// ---------- Reconcile (v11) ----------
+var recData={};
+/*PURE-START*/
+function recParseCSV(text){
+  text=String(text).replace(/^\uFEFF/,"");
+  var rows=[],row=[],cur="",q=false;
+  for(var i=0;i<text.length;i++){
+    var ch=text.charAt(i);
+    if(q){
+      if(ch==='"'){if(text.charAt(i+1)==='"'){cur+='"';i++;}else q=false;}
+      else cur+=ch;
+    }else{
+      if(ch==='"')q=true;
+      else if(ch===","){row.push(cur);cur="";}
+      else if(ch==="\n"){row.push(cur);rows.push(row);row=[];cur="";}
+      else if(ch!=="\r")cur+=ch;
+    }
+  }
+  if(cur!==""||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(function(r){return r.some(function(c){return String(c).trim()!==""})});
+}
+function recIndex(rows,ci,qi,gi,ai){
+  var m={};
+  if(!rows||ci<0||ci>=rows[0].length)return m;
+  for(var i=1;i<rows.length;i++){
+    var r=rows[i];var code=String(r[ci]==null?"":r[ci]).trim();
+    if(!code)continue;
+    if(!m[code])m[code]={qty:0,grade:"",action:"",n:0};
+    m[code].n++;
+    if(qi>=0){var v=parseFloat(String(r[qi]==null?"":r[qi]).replace(/[^0-9.\-]/g,""));if(!isNaN(v))m[code].qty+=v;}
+    if(gi>=0&&r[gi]!=null)m[code].grade=String(r[gi]).trim();
+    if(ai>=0&&r[ai]!=null)m[code].action=String(r[ai]).trim();
+  }
+  return m;
+}
+function reconcileCore(appItems,model,costing){
+  var app={};
+  appItems.forEach(function(x){
+    var k=String(x.ref==null?"":x.ref).trim();if(!k)return;
+    if(!app[k])app[k]={qty:0,grade:"",action:""};
+    app[k].qty+=(x.qty||0);
+    if(x.grade)app[k].grade=x.grade;
+    if(x.action)app[k].action=x.action;
+  });
+  var codes={};
+  Object.keys(app).forEach(function(k){codes[k]=1});
+  Object.keys(model).forEach(function(k){codes[k]=1});
+  Object.keys(costing).forEach(function(k){codes[k]=1});
+  var stats={ok:0,issues:0,appOnly:0,modelOnly:0},details=[];
+  Object.keys(codes).sort().forEach(function(k){
+    var a=app[k],m=model[k],c=costing[k];
+    if(a&&m){
+      var iss=[];
+      if(a.qty!==m.qty)iss.push("qty: app "+a.qty+" vs model "+m.qty);
+      if(a.grade&&m.grade&&a.grade.charAt(0).toUpperCase()!==m.grade.charAt(0).toUpperCase())iss.push("grade: app "+a.grade+" vs model "+m.grade);
+      if(a.action&&m.action&&a.action!==m.action)iss.push("action: app '"+a.action+"' vs model '"+m.action+"'");
+      if(Object.keys(costing).length&&!c)iss.push("not in costing sheet");
+      if(!iss.length)stats.ok++;
+      else{stats.issues++;details.push({k:k,tag:"CHECK",msg:iss.join(" | ")})}
+    }else if(a&&!m){stats.appOnly++;details.push({k:k,tag:"NOT IN RAYON",msg:"captured on site, not placed in the model yet"})}
+    else if(!a&&m){stats.modelOnly++;details.push({k:k,tag:"NEW",msg:"added in Rayon - count as new / procurable"+(m.qty?" ("+m.qty+"x)":"")})}
+    else{stats.issues++;details.push({k:k,tag:"PARTIAL",msg:"only found in some files"})}
+  });
+  return {stats:stats,details:details};
+}
+/*PURE-END*/
+function recFileChosen(n){
+  var inp=el("rec-file"+n);
+  if(!inp.files||!inp.files.length)return;
+  var fr=new FileReader();
+  fr.onload=function(){recLoaded(n,fr.result)};
+  fr.readAsText(inp.files[0]);
+}
+function recLoaded(n,text){
+  var rows=recParseCSV(text);
+  if(rows.length<2){toast("That CSV looks empty");return}
+  recData[n]={rows:rows};
+  el("rec-map"+n).classList.remove("hidden");
+  var guesses={code:/ref|code|sku/i,qty:/count|qty|quantity/i,grade:/grade/i,action:/action|recommend|treatment/i};
+  ["code","qty","grade","action"].forEach(function(k){
+    var sel=el("rec-map"+n+"-"+k);sel.innerHTML="";
+    var none=document.createElement("option");none.value="-1";none.textContent="(none)";sel.appendChild(none);
+    var g=-1;
+    for(var i=0;i<rows[0].length;i++){if(guesses[k].test(String(rows[0][i]))){g=i;break}}
+    rows[0].forEach(function(h,i){
+      var o=document.createElement("option");o.value=i;o.textContent=(h&&String(h).trim())||("col "+(i+1));
+      if(i===g)o.selected=true;sel.appendChild(o);
+    });
+  });
+  recRun();
+}
+function recRun(){
+  if(!recData[1])return;
+  function selval(id){var v=el(id).value;return v===""?-1:parseInt(v,10)}
+  var model=recIndex(recData[1].rows,selval("rec-map1-code"),selval("rec-map1-qty"),selval("rec-map1-grade"),selval("rec-map1-action"));
+  var costing=recData[2]?recIndex(recData[2].rows,selval("rec-map2-code"),selval("rec-map2-qty"),selval("rec-map2-grade"),selval("rec-map2-action")):{};
+  var res=reconcileCore(items,model,costing);
+  var s=res.stats;
+  el("rec-stats").innerHTML='<div class="stat"><div class="n">'+s.ok+'</div><div class="l">Matched</div></div><div class="stat"><div class="n">'+s.modelOnly+'</div><div class="l">New in Rayon</div></div><div class="stat"><div class="n">'+s.appOnly+'</div><div class="l">Not in Rayon yet</div></div><div class="stat"><div class="n">'+s.issues+'</div><div class="l">Mismatches</div></div>';
+  var html="";
+  res.details.forEach(function(d){
+    var col=d.tag==="NEW"?"#0F766E":(d.tag==="NOT IN RAYON"?"#B45309":"#B91C1C");
+    html+='<div class="card" style="padding:10px 12px"><span class="badge" style="background:'+col+'">'+d.tag+'</span> <b>'+esc(d.k)+'</b><div class="savehint">'+esc(d.msg)+'</div></div>';
+  });
+  el("rec-results").innerHTML=html||'<div class="savehint">All good - every code matches across files.</div>';
+  toast(res.details.length?res.details.length+" item(s) need a look":"All codes match");
+}
+
+
+// ---------- Shared snapshot (v12) ----------
+function exportSnapshot(){
+  var site=el("sh-site").value;
+  if(!site){toast("Pick a site first");return}
+  var all=site==="__ALL__";
+  var list=items.filter(function(x){return all||x.site===site});
+  if(!list.length){toast("No captures for that site yet");return}
+  var payload={exported:new Date().toISOString(),site:all?"All sites (summary only)":site,items:list.map(function(x){
+    var c={},k;for(k in x){c[k]=x[k]}
+    c.photos=all?[]:(x.photos||[]).slice();
+    if(all)c.photoCount=(x.photos||[]).length;
+    return c;
+  })};
+  var bp={};Object.keys(bldPhotos).forEach(function(k){if(all||k.indexOf(site+"|")===0)bp[k]=bldPhotos[k]});
+  payload.bldPhotos=bp;
+  download("snapshot.json","application/json",JSON.stringify(payload));
+  toast("snapshot.json saved - upload it to the GitHub repo");
+}
+var sharedLoaded=false;
+function loadShared(auto){
+  var host=el("sharedlist");
+  if(sharedLoaded&&auto)return;
+  host.innerHTML='<div class="empty">Loading shared snapshot...</div>';
+  fetch("./snapshot.json?cb="+Date.now()).then(function(r){if(!r.ok)throw new Error("none");return r.json()}).then(function(data){
+    sharedLoaded=true;
+    el("sh-info").textContent="Published: "+String(data.site||"")+" - "+String(data.exported||"").slice(0,10)+" - "+data.items.length+" item(s). Read-only view from the team link.";
+    renderShared(data.items,host);
+  }).catch(function(){
+    host.innerHTML='<div class="empty">No shared snapshot found yet (or you are offline).'+(items.length?' Your own captures are safe on this device - use the Records tab.':'')+'</div>';
+  });
+}
+function renderShared(list,host){
+  host.innerHTML="";
+  list.forEach(function(x){
+    var d=document.createElement("div");d.className="rec";
+    var badges='<span class="badge" style="background:'+(x.grade==="A"?"#2e7d32":x.grade==="B"?"#f9a825":x.grade==="C"?"#ef6c00":"#c62828")+'">'+esc(x.grade||"")+"</span>";
+    if(x.flag)badges+='<span class="badge" style="background:#e75480">GRADING</span>';
+    if(x.action)badges+='<span class="badge" style="background:#111">'+esc(x.action)+"</span>";
+    d.innerHTML='<div class="top"><span class="ref">'+esc(x.ref)+'</span></div><div class="desc">'+esc(x.desc)+" "+badges+'</div><div class="meta">'+esc(x.site)+" - "+esc(x.room)+((x.qty!==""&&x.qty!=null)?" - qty "+x.qty:"")+(x.cat?" - "+esc(x.cat):"")+(x.dim?" - "+esc(x.dim):"")+(x.photoCount?(" - "+x.photoCount+" photo(s) not included in summary"):"")+"</div>"+(x.condnote?"<div class='meta'>"+esc(x.condnote)+"</div>":"")+(x.fabric?"<div class='meta'>Reupholster with: "+esc(x.fabric)+"</div>":"")+(x.replacew?"<div class='meta'>Replace with: "+esc(x.replacew)+"</div>":"");
+    var pg=document.createElement("div");pg.className="photos";
+    (x.photos||[]).forEach(function(p){var im=document.createElement("img");im.src=p;pg.appendChild(im)});
+    if((x.photos||[]).length)d.appendChild(pg);
+    host.appendChild(d);
+  });
+}
+
+
+// ---------- Item numbering + restore (v13) ----------
+var ROOMWORDS=[["guest room","GR"],["chalet","GR"],["suite","GR"],["lobby","LOB"],["reception","REC"],
+ ["restaurant","RST"],["dining","DIN"],["bar","BAR"],["kitchen","KIT"],["conference","CNF"],["exhibition","CNF"],
+ ["lounge","LNG"],["office","OFC"],["ablution","ABL"],["bathroom","BTH"],["toilet","BTH"],["corridor","COR"],
+ ["outdoor","OUT"],["terrace","OUT"],["store","STO"],["storage","STO"],["verandah","VER"],["pool","POL"]];
+function roomCode(room){
+  var r=String(room||"").toLowerCase().trim();
+  if(!r)return"";
+  var num=(r.match(/(\d+)\s*$/)||r.match(/\b(\d+)\b/)||[,""])[1];
+  var base="";
+  for(var i=0;i<ROOMWORDS.length;i++){if(r.indexOf(ROOMWORDS[i][0])>=0){base=ROOMWORDS[i][1];break}}
+  if(!base){base=r.replace(/[^a-z]/g,"").slice(0,3)||"RM"}
+  return base+(num?("0"+num).slice(-2):"");
+}
+function resetNew(){isNew=false;var b=el("f-isnew");if(b){b.classList.remove("armed");b.textContent="NEW ITEM (ADDED, NOT EXISTING)";}}
+function toggleIsNew(){isNew=!isNew;var b=el("f-isnew");if(!b)return;b.classList.toggle("armed",isNew);b.textContent=isNew?"NEW ITEM - code will be N-series":"NEW ITEM (ADDED, NOT EXISTING)";}
+function normBld(v){
+  var s=String(v||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(!s)return"";
+  var num=s.match(/(\d+)/);
+  if(!num)return"";
+  return"B"+("0"+parseInt(num[1],10)).slice(-2);
+}
+function nextRef(site,bld,room,isNew){
+  var sc=(SITES.filter(function(x){return x.n===site})[0]||{}).c||String(site).replace(/[^A-Za-z]/g,"").slice(0,3).toUpperCase();
+  var b=normBld(bld)||"B01";
+  var rc=roomCode(room);
+  var prefix=sc+"-"+b+"-"+(rc?rc+"-":"");
+  var pat=isNew?prefix+"N":prefix;
+  var max=0;
+  items.forEach(function(x){
+    var r=String(x.ref||"");
+    if(r.indexOf(pat)!==0)return;
+    var tail=r.slice(pat.length).replace(/[^0-9]/g,"");
+    if(tail){var v=parseInt(tail,10);if(v>max)max=v}
+  });
+  return isNew?prefix+"N"+("0"+(max+1)).slice(-2):prefix+("00"+(max+1)).slice(-3);
+}
+function restoreBackup(inp){
+  if(!inp.files||!inp.files.length)return;
+  if(!items.length){doRestore(inp.files[0]);return}
+  var b=el("rs-arm");
+  b.classList.add("armed");b.textContent="TAP AGAIN TO REPLACE "+items.length+" ITEM(S) WITH THE FILE";
+  b.onclick=function(){b.classList.remove("armed");b.onclick=restoreArm;doRestore(inp.files[0])};
+}
+var bldPhotos={};
+function bldKey(){var b=normBld(el("f-bld").value)||"B01";return el("f-site").value+"|"+b}
+function onBldPhotos(e){var k=bldKey();if(!bldPhotos[k])bldPhotos[k]=[];Array.prototype.slice.call(e.target.files,0,6).forEach(function(f){compress(f,function(d){bldPhotos[k].push(d);renderBldThumbs();saveBldPhotos()})});e.target.value=""}
+function renderBldThumbs(){var k=bldKey();var host=el("bldthumbs");host.innerHTML="";(bldPhotos[k]||[]).forEach(function(p){var im=document.createElement("img");im.src=p;host.appendChild(im)})}
+function saveBldPhotos(){try{localStorage.setItem("nydfc_bldphotos",JSON.stringify(bldPhotos))}catch(e){}idbSet("bldphotos",bldPhotos).catch(function(){})}
+function loadBldPhotos(){idbGet("bldphotos").then(function(v){if(v&&typeof v==="object"){bldPhotos=v;renderBldThumbs()}}).catch(function(){try{var v=JSON.parse(localStorage.getItem("nydfc_bldphotos")||"{}");if(v){bldPhotos=v;renderBldThumbs()}}catch(e2){}})}
+function restoreArm(){var b=el("rs-arm");b.classList.remove("armed");b.textContent="RESTORE FROM BACKUP";b.onclick=restoreArm;}
+function doRestore(file){
+  var fr=new FileReader();
+  fr.onload=function(){
+    try{
+      var data=JSON.parse(fr.result);
+      var list=data&&Array.isArray(data.items)?data.items:null;
+      if(!list)throw new Error("no items array");
+      list.forEach(function(x){if(!x||typeof x!=="object"||!("ref" in x))throw new Error("bad record")});
+      items=list;if(data.bldPhotos){bldPhotos=data.bldPhotos;saveBldPhotos()}save();renderRecords();renderSummary();
+      toast("Restored "+list.length+" item(s)");
+      restoreArm();
+    }catch(e){toast("Not a valid backup file ("+e.message+")");restoreArm()}
+  };
+  fr.readAsText(file);
+}
+
 init();
 idbGet("items").then(function(v){
   if(v&&v.length>=items.length&&v.length){items=v;renderRecords();renderSummary();if(items.length)toast(items.length+" records with photos restored")}
