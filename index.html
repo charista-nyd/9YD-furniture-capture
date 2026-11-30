@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.1 30 Nov</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.2 30 Nov</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -221,7 +221,7 @@
 <div id="view-shared" class="hidden">
   <div class="card">
     <h2>Publish a shared snapshot</h2>
-    <div class="savehint">Pick the site day to publish (with photos), export the file, then upload it to the GitHub repo as snapshot.json next to the app. The team opens the same link and sees it under Shared.</div>
+    <div class="savehint">Pick the site day to publish (with photos) and export the file. Send the exported snapshot.json to the team (WhatsApp or Drive) - they paste its link into the box below and see everything read-only. Do NOT upload DBSA photos to the public app repo.</div>
     <label for="sh-site">Site to publish</label>
     <select id="sh-site"></select>
     <button class="btn" id="sh-export" onclick="exportSnapshot()">EXPORT SNAPSHOT</button>
@@ -230,6 +230,11 @@
     <h2>Shared captures (read-only)</h2>
     <div class="btnrow"><button class="btn light" onclick="loadShared()">RELOAD SNAPSHOT</button></div>
     <div class="savehint" id="sh-info"></div>
+    <label for="sh-url">TEAM VIEW - snapshot link (paste once per device)</label>
+    <div class="btnrow">
+      <input type="url" id="sh-url" placeholder="Paste link to snapshot.json" style="flex:3;">
+      <button class="btn light" onclick="loadFromUrl()">LOAD LINK</button>
+    </div>
     <div id="sharedlist"></div>
   </div>
 </div>
@@ -638,9 +643,26 @@ function exportSnapshot(){
   toast("snapshot.json saved - upload it to the GitHub repo");
 }
 var sharedLoaded=false;
+function shGetUrl(){return String(localStorage.getItem("nydfc_shurl")||"").trim()}
+function fetchSnap(url,ok,fail){
+  fetch(url+"?cb="+Date.now()).then(function(r){if(!r.ok)throw new Error("none");return r.json()}).then(function(d){ok(d)}).catch(function(){fail()})
+}
+function loadFromUrl(){
+  var u=String(el("sh-url").value||"").trim();
+  if(!u){el("sharedlist").innerHTML='<div class="empty">Paste a link first.</div>';return}
+  localStorage.setItem("nydfc_shurl",u);
+  el("sharedlist").innerHTML='<div class="empty">Loading shared snapshot...</div>';
+  fetchSnap(u,function(data){
+    sharedLoaded=true;
+    el("sh-info").textContent="Published: "+String(data.site||"")+" - "+String(data.exported||"").slice(0,10)+" - "+data.items.length+" item(s). Read-only view.";
+    renderShared(data.items,el("sharedlist"));
+  },function(){el("sharedlist").innerHTML='<div class="empty">Could not load that link (offline, or the host blocks app access). A Dropbox link works; some Google Drive links do not.</div>'});
+}
 function loadShared(auto){
   var host=el("sharedlist");
   if(sharedLoaded&&auto)return;
+  var saved=shGetUrl();
+  if(saved){el("sh-url").value=saved;loadFromUrl();return}
   host.innerHTML='<div class="empty">Loading shared snapshot...</div>';
   fetch("./snapshot.json?cb="+Date.now()).then(function(r){if(!r.ok)throw new Error("none");return r.json()}).then(function(data){
     sharedLoaded=true;
