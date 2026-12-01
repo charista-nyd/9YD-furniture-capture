@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.7 01 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.9 01 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -205,6 +205,12 @@
       <input type="text" id="dup-toarea" list="roomlist" placeholder="e.g. GR01 or blank">
       <button class="btn light" id="dup-check" onclick="dupCheck()">CHECK HOW MANY</button>
       <button class="btn" id="dup-go" onclick="dupGo()" disabled style="opacity:.4">COPY ITEMS</button>
+      <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #ccc">
+      <label for="dup-delbld">UNDO A COPY - DELETE EVERYTHING FROM ONE BUILDING</label>
+      <input type="text" id="dup-delbld" list="bldlist" placeholder="building to wipe, e.g. B09">
+      <button class="btn light" id="dup-delcheck" onclick="dupDelCheck()" style="border-color:#b71c1c;color:#b71c1c">CHECK WHAT WILL BE DELETED</button>
+      <button class="btn" id="dup-delgo" onclick="dupDelGo()" disabled style="opacity:.4;background:#b71c1c">DELETE BUILDING</button>
+      </div>
       <div id="dupmsg" class="savehint">Uses the site selected in the CAPTURE form. Photos come along. Codes renumber automatically.</div>
     </div>
   </div>
@@ -347,9 +353,10 @@ function init(){
     s.appendChild(og);
   });
   try{var lastSite=localStorage.getItem("nydfc_lastsite");if(lastSite){s.value=lastSite}}catch(e){}
-  s.addEventListener("change",function(){try{localStorage.setItem("nydfc_lastsite",s.value)}catch(e){}renderBldThumbs()});
+  s.addEventListener("change",function(){try{localStorage.setItem("nydfc_lastsite",s.value)}catch(e){}el("f-bld").value="";el("f-room").value="";setOn(el("roomchips"),null,false);renderBldThumbs()});
   var fs=el("flt-site");SITES.forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n;fs.appendChild(o)});
   mkChips(el("roomchips"),ROOMCHIPS,function(v,c){if(c.classList.contains("on")){el("f-room").value="";setOn(el("roomchips"),c,false)}else{el("f-room").value=v;setOn(el("roomchips"),c)}});
+  try{var lb=localStorage.getItem("nydfc_lastbld"),lr=localStorage.getItem("nydfc_lastroom");if(lb){el("f-bld").value=lb}if(lr){el("f-room").value=lr;Array.prototype.forEach.call(el("roomchips").children,function(c){if(c.textContent===lr.trim())c.classList.add("on")})}}catch(e){}
   mkChips(el("catchips"),CATCHIPS,function(v,c){setOn(el("catchips"),c,v)},true);
   el("f-photos").addEventListener("change",onPhotos);
   el("f-action").addEventListener("change",function(){
@@ -452,14 +459,16 @@ function addItem(){
   save();
   editItem=null;resetNew();
   showTab("records");
-  var ob=el("okbanner");ob.textContent=ref+" logged successfully - form is clear for the next item";ob.classList.remove("hidden");
+  var ob=el("okbanner");ob.textContent=ref+" logged - building and room kept for the next item";ob.classList.remove("hidden");
   clearTimeout(ob._h);ob._h=setTimeout(function(){ob.classList.add("hidden")},5000);
   toast(ref+" logged");
   try{
-    photos=[];el("f-room").value="";el("f-bld").value="";el("f-desc").value="";el("f-qty").value="";el("f-group").value="";el("f-w").value="";el("f-d").value="";el("f-h").value="";el("f-condnote").value="";el("f-action").value="";el("f-fabric").value="";el("f-replace").value="";
+    photos=[];el("f-desc").value="";el("f-qty").value="";el("f-group").value="";el("f-w").value="";el("f-d").value="";el("f-h").value="";el("f-condnote").value="";el("f-action").value="";el("f-fabric").value="";el("f-replace").value="";
     el("reuphol").classList.add("hidden");el("replacew").classList.add("hidden");
     grade="";flag=false;el("f-flag").classList.remove("on");
     setOn(el("roomchips"),null,false);setOn(el("catchips"),null,false);setOn(el("grades"),null,false);
+    try{localStorage.setItem("nydfc_lastbld",el("f-bld").value);localStorage.setItem("nydfc_lastroom",el("f-room").value)}catch(e){}
+    (function(){var kept=el("f-room").value.trim();Array.prototype.forEach.call(el("roomchips").children,function(c){if(c.textContent===kept)c.classList.add("on")})})();
     el("gradedesc").textContent=GRADEDESC.A;
     el("addbtn").textContent="ADD ITEM TO RECORD";el("canceledit").classList.add("hidden");
     renderThumbs();
@@ -512,6 +521,30 @@ function dupGo(){
   var b=el("okbanner");b.textContent=added+" item(s) copied to "+m.tb+(m.ta?" "+m.ta:"")+". Check the list below.";b.classList.remove("hidden");
   el("dup-go").disabled=true;el("dup-go").style.opacity=.4;
   el("dupmsg").textContent="Done. FROM room unchanged - copy another unit now, or close this panel.";
+}
+function dupDelCount(){
+  var site=el("f-site").value,b=normBld(el("dup-delbld").value);
+  if(!site||!b)return 0;
+  return items.filter(function(x){return x.site===site&&normBld(x.bld||x.ref)===b}).length
+}
+function dupDelCheck(){
+  var msg=el("dupmsg"),go=el("dup-delgo");
+  var b=normBld(el("dup-delbld").value);
+  if(!el("f-site").value||!b){msg.textContent="Pick the site in CAPTURE and type the building to delete.";go.disabled=true;go.style.opacity=.4;return}
+  var n=dupDelCount();
+  if(!n){msg.textContent="No items found for "+b+" on this site. Check the building number.";go.disabled=true;go.style.opacity=.4;return}
+  msg.textContent="DELETE "+n+" item(s) from "+b+" on this site - photos come with them, cannot be undone. Tap DELETE BUILDING to run.";
+  go.disabled=false;go.style.opacity=1
+}
+function dupDelGo(){
+  var b=normBld(el("dup-delbld").value),site=el("f-site").value,n=dupDelCount();
+  if(!b||!n)return;
+  items=items.filter(function(x){return !(x.site===site&&normBld(x.bld||x.ref)===b)});
+  save();renderRecords();renderBldThumbs();
+  el("dup-delgo").disabled=true;el("dup-delgo").style.opacity=.4;el("dup-delbld").value="";
+  var ob=el("okbanner");ob.textContent=n+" item(s) deleted from "+b+" - FROM rooms untouched.";ob.classList.remove("hidden");
+  clearTimeout(ob._h);ob._h=setTimeout(function(){ob.classList.add("hidden")},5000);
+  el("dupmsg").textContent="Building "+b+" wiped on this site. Ready to copy again with the right number.";
 }
 function roomLabel(code){
   var m={GEN:"General",LOB:"Lobby",REC:"Reception",RST:"Restaurant",DIN:"Dining",BAR:"Bar",KIT:"Kitchen",CNF:"Conference",LNG:"Lounge",OFC:"Office",ABL:"Ablution",BTH:"Bathroom",COR:"Corridor",OUT:"Outdoor",STO:"Store",VER:"Verandah",POL:"Pool"};
