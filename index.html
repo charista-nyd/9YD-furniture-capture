@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.6 01 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.7 01 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -400,6 +400,7 @@ function catPicked(){
 function startEdit(x){
   editItem=x;
   el("f-site").value=x.site;
+  el("f-bld").value=normBld(x.bld||x.ref||"");
   el("f-room").value=x.room;
   el("f-desc").value=x.desc;
   setOn(el("roomchips"),null,false);
@@ -439,6 +440,7 @@ function addItem(){
   if(!room){toast("Pick or type a room / space");return}
   if(!grade){toast("Pick a condition grade (A-D)");return}
   var bld=normBld(el("f-bld").value);
+  if(!bld&&editItem){bld=normBld(editItem.bld||editItem.ref||"")}
   var ref;
   if(editItem){ref=editItem.ref}
   else{ref=nextRef(site,bld,room,isNew)}
@@ -475,7 +477,7 @@ function dupMatches(){
 function dupFilter(m){
   return items.filter(function(x){
     if(x.site!==m.site)return false;
-    if(normBld(x.bld)!==m.fb&&String(x.bld||"").toUpperCase()!==m.fb)return false;
+    if(normBld(x.bld||x.ref)!==m.fb)return false;
     var xr=roomCode(x.room);
     if(m.fa&&xr!==m.fa)return false;
     return true
