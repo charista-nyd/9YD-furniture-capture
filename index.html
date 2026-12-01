@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.5 30 Nov</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.6 01 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -478,7 +478,6 @@ function dupFilter(m){
     if(normBld(x.bld)!==m.fb&&String(x.bld||"").toUpperCase()!==m.fb)return false;
     var xr=roomCode(x.room);
     if(m.fa&&xr!==m.fa)return false;
-    if(!m.fa&&xr)return false;
     return true
   });
 }
@@ -489,7 +488,7 @@ function dupCheck(){
   if(m.fb===m.tb&&m.fa===m.ta){msg.textContent="FROM and TO are the same room - nothing to copy.";go.disabled=true;go.style.opacity=.4;return}
   var n=dupFilter(m).length;
   if(!n){msg.textContent="No items found for that FROM room on "+m.site+". Check the building number.";go.disabled=true;go.style.opacity=.4;return}
-  msg.textContent=n+" item(s) will be copied from "+m.fb+(m.fa?" "+m.fa:"")+" to "+m.tb+(m.ta?" "+m.ta:"")+". New codes, same photos and notes. Tap COPY ITEMS to run.";
+  msg.textContent=n+" item(s) will be copied from "+m.fb+(m.fa?" "+m.fa:" (WHOLE BUILDING)")+" to "+m.tb+(m.ta?" "+m.ta:"")+". New codes, same photos and notes. Tap COPY ITEMS to run.";
   go.disabled=false;go.style.opacity=1
 }
 function dupGo(){
@@ -498,11 +497,13 @@ function dupGo(){
   if(!src.length)return;
   var today=new Date().toISOString().slice(0,10);
   var added=0;
+  var toRaw=String(el("dup-toarea").value||"").trim();
   src.forEach(function(x){
-    var ref=nextRef(m.site,m.tb,m.ta?roomLabel(m.ta):"",false);
+    var roomUse=toRaw||x.room;
+    var ref=nextRef(m.site,m.tb,roomUse,false);
     var copy={};
     for(var k in x)copy[k]=x[k];
-    copy.ref=ref;copy.bld=m.tb;copy.room=m.ta?roomLabel(m.ta):x.room;copy.date=today;
+    copy.ref=ref;copy.bld=m.tb;copy.room=roomUse;copy.date=today;
     items.push(copy);added++
   });
   save();renderRecords();
