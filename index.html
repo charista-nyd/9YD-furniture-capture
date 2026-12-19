@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v14.9 01 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.0 19 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -205,6 +205,9 @@
       <input type="text" id="dup-toarea" list="roomlist" placeholder="e.g. GR01 or blank">
       <button class="btn light" id="dup-check" onclick="dupCheck()">CHECK HOW MANY</button>
       <button class="btn" id="dup-go" onclick="dupGo()" disabled style="opacity:.4">COPY ITEMS</button>
+      <div style="margin-top:10px"><label for="dup-filter">FILTER ITEMS (e.g. kettle)</label><input type="text" id="dup-filter" oninput="dupRenderList()" placeholder="blank = show all"></div>
+      <div class="btnrow"><button class="btn light" onclick="dupTickShown(true)">TICK SHOWN</button><button class="btn light" onclick="dupTickShown(false)">UNTICK SHOWN</button></div>
+      <div id="dup-list" style="max-height:320px;overflow-y:auto;border:1px solid #e8e2e4;border-radius:10px;padding:4px"></div>
       <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #ccc">
       <label for="dup-delbld">UNDO A COPY - DELETE EVERYTHING FROM ONE BUILDING</label>
       <input type="text" id="dup-delbld" list="bldlist" placeholder="building to wipe, e.g. B09">
@@ -212,6 +215,24 @@
       <button class="btn" id="dup-delgo" onclick="dupDelGo()" disabled style="opacity:.4;background:#b71c1c">DELETE BUILDING</button>
       </div>
       <div id="dupmsg" class="savehint">Uses the site selected in the CAPTURE form. Photos come along. Codes renumber automatically.</div>
+    </div>
+  </div>
+  <div class="card">
+    <button class="btn light" id="pk-btn" onclick="togglePacks()">PACKS - INVENTORY / GRADING / LINEN / HANGERS / KITCHEN</button>
+    <div id="packpanel" class="hidden" style="margin-top:10px">
+      <label for="pk-bld">TARGET building (uses the site selected in CAPTURE)</label>
+      <input type="text" id="pk-bld" list="bldlist" placeholder="e.g. B01">
+      <label for="pk-area">TARGET area / room (INVENTORY holds the loose stock)</label>
+      <input type="text" id="pk-area" value="INVENTORY" list="roomlist">
+      <div style="display:flex;gap:10px">
+        <div style="flex:1"><label for="pk-units">Units to fill</label><input type="number" id="pk-units" value="1" min="1" oninput="pkRecalc()"></div>
+        <div style="flex:1"><label for="pk-sleep">Sleeping positions per unit</label><input type="number" id="pk-sleep" value="2" min="0" oninput="pkRecalc()"></div>
+        <div style="flex:1"><label for="pk-bath">Bathrooms per unit</label><input type="number" id="pk-bath" value="1" min="0" oninput="pkRecalc()"></div>
+      </div>
+      <div id="pk-list"></div>
+      <div class="btnrow"><button class="btn light" onclick="pkTickAll(true)">TICK ALL</button><button class="btn light" onclick="pkTickAll(false)">UNTICK ALL</button></div>
+      <button class="btn" id="pk-go" onclick="pkAdd()">ADD TICKED PACK ITEMS</button>
+      <div id="pkmsg" class="savehint">GRADE items get the GRADE: prefix and a GRADING badge. Quantities recalculate from units / sleeping positions / bathrooms - edit any number before adding. Braai kit stays separate from the kitchen pack.</div>
     </div>
   </div>
   <div id="reclist"></div>
@@ -492,28 +513,52 @@ function dupFilter(m){
     return true
   });
 }
+var dupSrc=[];
 function dupCheck(){
   var m=dupMatches();
   var msg=el("dupmsg"),go=el("dup-go");
-  if(!m.site||!m.fb||!m.tb){msg.textContent="Pick the site in CAPTURE, and fill FROM and TO buildings.";go.disabled=true;go.style.opacity=.4;return}
-  if(m.fb===m.tb&&m.fa===m.ta){msg.textContent="FROM and TO are the same room - nothing to copy.";go.disabled=true;go.style.opacity=.4;return}
-  var n=dupFilter(m).length;
-  if(!n){msg.textContent="No items found for that FROM room on "+m.site+". Check the building number.";go.disabled=true;go.style.opacity=.4;return}
-  msg.textContent=n+" item(s) will be copied from "+m.fb+(m.fa?" "+m.fa:" (WHOLE BUILDING)")+" to "+m.tb+(m.ta?" "+m.ta:"")+". New codes, same photos and notes. Tap COPY ITEMS to run.";
+  function bail(t){msg.textContent=t;go.disabled=true;go.style.opacity=.4;dupSrc=[];el("dup-list").innerHTML=""}
+  if(!m.site||!m.fb||!m.tb){bail("Pick the site in CAPTURE, and fill FROM and TO buildings.");return}
+  if(m.fb===m.tb&&m.fa===m.ta){bail("FROM and TO are the same room - nothing to copy.");return}
+  dupSrc=dupFilter(m);
+  if(!dupSrc.length){bail("No items found for that FROM room on "+m.site+". Check the building number.");return}
+  dupRenderList();
+  msg.textContent=dupSrc.length+" item(s) found. Tick what to copy (all ticked to start), then tap COPY ITEMS.";
   go.disabled=false;go.style.opacity=1
+}
+function dupRowVisible(d,f){return !f||String((d.desc||"")+" "+(d.room||"")).toLowerCase().indexOf(f)>=0}
+function dupRenderList(){
+  var f=String(el("dup-filter").value||"").toLowerCase().trim();
+  var host=el("dup-list");var keep={};Array.prototype.forEach.call(host.querySelectorAll(".dup-tick"),function(c){keep[parseInt(c.getAttribute("data-i"),10)]=c.checked});host.innerHTML="";
+  dupSrc.forEach(function(d,i){
+    var row=document.createElement("div");
+    row.style.display=dupRowVisible(d,f)?"flex":"none";
+    row.style.alignItems="center";row.style.gap="8px";row.style.padding="6px 4px";row.style.borderBottom="1px dashed #e8e2e4";
+    var q=(d.qty!==""&&d.qty!=null)?" x"+d.qty:"";
+    row.innerHTML='<input type="checkbox" class="dup-tick" data-i="'+i+'" '+(keep.hasOwnProperty(i)?(keep[i]?"checked":""):"checked")+' style="width:22px;height:22px;flex:none"><span style="font-size:13px">'+esc(d.ref+" - "+d.desc+q)+'</span>';
+    host.appendChild(row)
+  });
+  if(!host.children.length)host.innerHTML='<div class="empty">Nothing matches that filter.</div>'
+}
+function dupTickShown(v){
+  var f=String(el("dup-filter").value||"").toLowerCase().trim();
+  Array.prototype.forEach.call(el("dup-list").querySelectorAll(".dup-tick"),function(c){
+    var d=dupSrc[parseInt(c.getAttribute("data-i"),10)];
+    if(dupRowVisible(d,f))c.checked=v
+  })
 }
 function dupGo(){
   var m=dupMatches();
-  var src=dupFilter(m);
-  if(!src.length)return;
+  var ticks=el("dup-list").querySelectorAll(".dup-tick:checked");
+  if(!ticks.length){el("dupmsg").textContent="Nothing ticked - nothing copied. Tick at least one item first.";return}
   var today=new Date().toISOString().slice(0,10);
-  var added=0;
   var toRaw=String(el("dup-toarea").value||"").trim();
-  src.forEach(function(x){
+  var added=0;
+  Array.prototype.forEach.call(ticks,function(c){
+    var x=dupSrc[parseInt(c.getAttribute("data-i"),10)];if(!x)return;
     var roomUse=toRaw||x.room;
     var ref=nextRef(m.site,m.tb,roomUse,false);
-    var copy={};
-    for(var k in x)copy[k]=x[k];
+    var copy={};for(var k in x)copy[k]=x[k];
     copy.ref=ref;copy.bld=m.tb;copy.room=roomUse;copy.date=today;
     items.push(copy);added++
   });
@@ -521,6 +566,7 @@ function dupGo(){
   var b=el("okbanner");b.textContent=added+" item(s) copied to "+m.tb+(m.ta?" "+m.ta:"")+". Check the list below.";b.classList.remove("hidden");
   el("dup-go").disabled=true;el("dup-go").style.opacity=.4;
   el("dupmsg").textContent="Done. FROM room unchanged - copy another unit now, or close this panel.";
+  dupSrc=[];el("dup-list").innerHTML="";
 }
 function dupDelCount(){
   var site=el("f-site").value,b=normBld(el("dup-delbld").value);
@@ -840,6 +886,81 @@ function restoreBackup(inp){
   var b=el("rs-arm");
   b.classList.add("armed");b.textContent="TAP AGAIN TO REPLACE "+items.length+" ITEM(S) WITH THE FILE";
   b.onclick=function(){b.classList.remove("armed");b.onclick=restoreArm;doRestore(inp.files[0])};
+}
+// ---------- Packs (v17) ----------
+var PACKS=[
+ {g:"UNIT ESSENTIALS (per unit)",items:[
+  {d:"Emergency light",u:1,gr:1,cat:"Lighting"},
+  {d:"Safe",u:1,gr:1,cat:"Other"},
+  {d:"Hairdryer",u:1,gr:1,cat:"Other"}]},
+ {g:"GRADING EXTRAS (tick what the grade needs)",items:[
+  {d:"Wall hooks",u:2,gr:1,cat:"Other"},
+  {d:"Bathroom lock",b:1,gr:1,cat:"Other"},
+  {d:"Shower seat",b:1,gr:1,cat:"Other"}]},
+ {g:"LINEN & TOWELS (3 in rotation: in use / in wash / in cupboard)",items:[
+  {d:"Bath towel",sp:3,cat:"Soft furnishing"},
+  {d:"Hand towel",sp:3,cat:"Soft furnishing"},
+  {d:"Face cloth",sp:3,cat:"Soft furnishing"},
+  {d:"Bath mat",b:3,cat:"Soft furnishing"},
+  {d:"Bed linen set (duvet cover, sheets, pillowcases)",sp:3,cat:"Soft furnishing"},
+  {d:"Pillow protector",sp:3,cat:"Soft furnishing"}]},
+ {g:"HANGERS (anti-theft, 5 per sleeping position)",items:[
+  {d:"Anti-theft hanger (matching set)",sp:5,cat:"Other"}]},
+ {g:"KITCHEN (starter set - Mandy\u2019s spec still to come)",items:[
+  {d:"Kettle",u:1,cat:"Other"},
+  {d:"Toaster",u:1,cat:"Other"},
+  {d:"Crockery set (dinner plate, side plate, bowl)",sp:1,cat:"Other"},
+  {d:"Cutlery set (knife, fork, spoon, teaspoon)",sp:1,cat:"Other"},
+  {d:"Drinking glass",sp:2,cat:"Other"},
+  {d:"Mug",sp:2,cat:"Other"},
+  {d:"Pot / pan set",u:1,cat:"Other"},
+  {d:"Cooking utensil set",u:1,cat:"Other"},
+  {d:"Bin",u:1,cat:"Other"}]},
+ {g:"BRAAI (kept separate from kitchen packs)",items:[
+  {d:"Braai kit (grid, tongs, brush)",u:1,cat:"Other"}]}
+];
+var pkFlat=[];
+function togglePacks(){var p=el("packpanel");p.classList.toggle("hidden");if(!p.classList.contains("hidden"))pkRender()}
+function pkCounts(){return{u:Math.max(0,parseInt(el("pk-units").value||"1",10)||0),sp:Math.max(0,parseInt(el("pk-sleep").value||"0",10)||0),b:Math.max(0,parseInt(el("pk-bath").value||"0",10)||0)}}
+function pkQty(it,c){var q=0;if(it.u)q+=it.u*c.u;if(it.sp)q+=it.sp*c.sp;if(it.b)q+=it.b*c.b;return q}
+function pkRender(){
+  var host=el("pk-list");host.innerHTML="";pkFlat=[];
+  PACKS.forEach(function(pg){
+    var h=document.createElement("div");h.style.cssText="font-weight:800;font-size:12px;margin:12px 0 4px;color:#7d1f3a";h.textContent=pg.g;host.appendChild(h);
+    pg.items.forEach(function(it){
+      pkFlat.push(it);var i=pkFlat.length-1;
+      var row=document.createElement("div");
+      row.style.cssText="display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px dashed #e8e2e4";
+      row.innerHTML='<input type="checkbox" class="pk-tick" data-i="'+i+'" style="width:22px;height:22px;flex:none"><span style="font-size:13px;flex:1">'+esc((it.gr?"GRADE: ":"")+it.d)+'</span><input type="number" class="pk-qty" data-i="'+i+'" min="0" style="width:70px;text-align:right">';
+      host.appendChild(row);
+    });
+  });
+  pkRecalc();
+}
+function pkRecalc(){var c=pkCounts();Array.prototype.forEach.call(el("pk-list").querySelectorAll(".pk-qty"),function(inp){var it=pkFlat[parseInt(inp.getAttribute("data-i"),10)];inp.value=pkQty(it,c)})}
+function pkTickAll(v){Array.prototype.forEach.call(el("pk-list").querySelectorAll(".pk-tick"),function(c){c.checked=v})}
+function pkAdd(){
+  var site=el("f-site").value;
+  var bld=normBld(el("pk-bld").value);
+  var room=String(el("pk-area").value||"").trim()||"INVENTORY";
+  if(!site){el("pkmsg").textContent="Pick the site in the CAPTURE form first.";return}
+  if(!bld){el("pkmsg").textContent="Type a target building number (e.g. B01).";return}
+  var ticks=el("pk-list").querySelectorAll(".pk-tick:checked");
+  if(!ticks.length){el("pkmsg").textContent="Nothing ticked - nothing added. Tick the items you want.";return}
+  var today=new Date().toISOString().slice(0,10),added=0,skipped=0;
+  Array.prototype.forEach.call(ticks,function(c){
+    var i=parseInt(c.getAttribute("data-i"),10),it=pkFlat[i];if(!it)return;
+    var qinp=el("pk-list").querySelector('.pk-qty[data-i="'+i+'"]');
+    var q=parseInt(qinp.value,10);
+    if(!q||q<1){skipped++;return}
+    var ref=nextRef(site,bld,room,false);
+    items.push({ref:ref,date:today,site:site,room:room,desc:(it.gr?"GRADE: ":"")+it.d,cat:it.cat||"Other",qty:q,group:"",dim:"",grade:"A",condnote:"Added via pack",flag:!!it.gr,action:"",fabric:"",replacew:"",photos:[],bld:bld});
+    added++;
+  });
+  save();renderRecords();
+  var b=el("okbanner");b.textContent=added+" pack item(s) added to "+bld+" "+room.toUpperCase()+" on "+site+"."+(skipped?" ("+skipped+" skipped - quantity 0)":"");b.classList.remove("hidden");
+  el("pkmsg").textContent="Added. Check the codes in the list below, then use DUPLICATE A ROOM / UNIT to spread INVENTORY to the other units.";
+  pkTickAll(false);
 }
 var bldPhotos={};
 function bldKey(){var b=normBld(el("f-bld").value)||"B01";return el("f-site").value+"|"+b}
