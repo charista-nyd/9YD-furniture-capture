@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.0 19 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.1 19 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -180,7 +180,27 @@
     <button class="btn light hidden" id="canceledit" onclick="cancelEdit()">CANCEL</button>
     <button class="btn" id="addbtn" onclick="addItem()">ADD ITEM TO RECORD</button>
   </div>
-  <div class="savehint">Saved on this device. Works offline.</div>
+  <div class="card">
+    <button class="btn light" id="pk-btn" onclick="togglePacks()">PACKS - INVENTORY / GRADING / LINEN / HANGERS / KITCHEN</button>
+    <div id="packpanel" class="hidden" style="margin-top:10px">
+      <label for="pk-site">SITE (pick once - matches CAPTURE)</label>
+      <select id="pk-site"></select>
+      <label for="pk-bld">TARGET building (uses the site selected in CAPTURE)</label>
+      <input type="text" id="pk-bld" list="bldlist" placeholder="e.g. B01">
+      <label for="pk-area">TARGET area / room (INVENTORY holds the loose stock)</label>
+      <input type="text" id="pk-area" value="INVENTORY" list="roomlist">
+      <div style="display:flex;gap:10px">
+        <div style="flex:1"><label for="pk-units">Units to fill</label><input type="number" id="pk-units" value="1" min="1" oninput="pkRecalc()"></div>
+        <div style="flex:1"><label for="pk-sleep">Sleeping positions per unit</label><input type="number" id="pk-sleep" value="2" min="0" oninput="pkRecalc()"></div>
+        <div style="flex:1"><label for="pk-bath">Bathrooms per unit</label><input type="number" id="pk-bath" value="1" min="0" oninput="pkRecalc()"></div>
+      </div>
+      <div id="pk-list"></div>
+      <div class="btnrow"><button class="btn light" onclick="pkTickAll(true)">TICK ALL</button><button class="btn light" onclick="pkTickAll(false)">UNTICK ALL</button></div>
+      <button class="btn" id="pk-go" onclick="pkAdd()">ADD TICKED PACK ITEMS</button>
+      <div id="pkmsg" class="savehint">GRADE items get the GRADE: prefix and a GRADING badge. Quantities recalculate from units / sleeping positions / bathrooms - edit any number before adding. Braai kit stays separate from the kitchen pack.</div>
+    </div>
+  </div>
+    <div class="savehint">Saved on this device. Works offline.</div>
 </div>
 
 <div id="view-records" class="hidden">
@@ -217,25 +237,7 @@
       <div id="dupmsg" class="savehint">Uses the site selected in the CAPTURE form. Photos come along. Codes renumber automatically.</div>
     </div>
   </div>
-  <div class="card">
-    <button class="btn light" id="pk-btn" onclick="togglePacks()">PACKS - INVENTORY / GRADING / LINEN / HANGERS / KITCHEN</button>
-    <div id="packpanel" class="hidden" style="margin-top:10px">
-      <label for="pk-bld">TARGET building (uses the site selected in CAPTURE)</label>
-      <input type="text" id="pk-bld" list="bldlist" placeholder="e.g. B01">
-      <label for="pk-area">TARGET area / room (INVENTORY holds the loose stock)</label>
-      <input type="text" id="pk-area" value="INVENTORY" list="roomlist">
-      <div style="display:flex;gap:10px">
-        <div style="flex:1"><label for="pk-units">Units to fill</label><input type="number" id="pk-units" value="1" min="1" oninput="pkRecalc()"></div>
-        <div style="flex:1"><label for="pk-sleep">Sleeping positions per unit</label><input type="number" id="pk-sleep" value="2" min="0" oninput="pkRecalc()"></div>
-        <div style="flex:1"><label for="pk-bath">Bathrooms per unit</label><input type="number" id="pk-bath" value="1" min="0" oninput="pkRecalc()"></div>
-      </div>
-      <div id="pk-list"></div>
-      <div class="btnrow"><button class="btn light" onclick="pkTickAll(true)">TICK ALL</button><button class="btn light" onclick="pkTickAll(false)">UNTICK ALL</button></div>
-      <button class="btn" id="pk-go" onclick="pkAdd()">ADD TICKED PACK ITEMS</button>
-      <div id="pkmsg" class="savehint">GRADE items get the GRADE: prefix and a GRADING badge. Quantities recalculate from units / sleeping positions / bathrooms - edit any number before adding. Braai kit stays separate from the kitchen pack.</div>
-    </div>
-  </div>
-  <div id="reclist"></div>
+<div id="reclist"></div>
 </div>
 
 <div id="view-summary" class="hidden">
@@ -497,7 +499,7 @@ function addItem(){
 }
 function toggleDup(){var p=el("duppanel");p.classList.toggle("hidden")}
 function dupMatches(){
-  var site=el("f-site").value;
+  var site=el("pk-site").value;
   var fb=normBld(el("dup-frombld").value);
   var fa=roomCode(el("dup-fromarea").value);
   var tb=normBld(el("dup-tobld").value);
@@ -888,39 +890,9 @@ function restoreBackup(inp){
   b.onclick=function(){b.classList.remove("armed");b.onclick=restoreArm;doRestore(inp.files[0])};
 }
 // ---------- Packs (v17) ----------
-var PACKS=[
- {g:"UNIT ESSENTIALS (per unit)",items:[
-  {d:"Emergency light",u:1,gr:1,cat:"Lighting"},
-  {d:"Safe",u:1,gr:1,cat:"Other"},
-  {d:"Hairdryer",u:1,gr:1,cat:"Other"}]},
- {g:"GRADING EXTRAS (tick what the grade needs)",items:[
-  {d:"Wall hooks",u:2,gr:1,cat:"Other"},
-  {d:"Bathroom lock",b:1,gr:1,cat:"Other"},
-  {d:"Shower seat",b:1,gr:1,cat:"Other"}]},
- {g:"LINEN & TOWELS (3 in rotation: in use / in wash / in cupboard)",items:[
-  {d:"Bath towel",sp:3,cat:"Soft furnishing"},
-  {d:"Hand towel",sp:3,cat:"Soft furnishing"},
-  {d:"Face cloth",sp:3,cat:"Soft furnishing"},
-  {d:"Bath mat",b:3,cat:"Soft furnishing"},
-  {d:"Bed linen set (duvet cover, sheets, pillowcases)",sp:3,cat:"Soft furnishing"},
-  {d:"Pillow protector",sp:3,cat:"Soft furnishing"}]},
- {g:"HANGERS (anti-theft, 5 per sleeping position)",items:[
-  {d:"Anti-theft hanger (matching set)",sp:5,cat:"Other"}]},
- {g:"KITCHEN (starter set - Mandy\u2019s spec still to come)",items:[
-  {d:"Kettle",u:1,cat:"Other"},
-  {d:"Toaster",u:1,cat:"Other"},
-  {d:"Crockery set (dinner plate, side plate, bowl)",sp:1,cat:"Other"},
-  {d:"Cutlery set (knife, fork, spoon, teaspoon)",sp:1,cat:"Other"},
-  {d:"Drinking glass",sp:2,cat:"Other"},
-  {d:"Mug",sp:2,cat:"Other"},
-  {d:"Pot / pan set",u:1,cat:"Other"},
-  {d:"Cooking utensil set",u:1,cat:"Other"},
-  {d:"Bin",u:1,cat:"Other"}]},
- {g:"BRAAI (kept separate from kitchen packs)",items:[
-  {d:"Braai kit (grid, tongs, brush)",u:1,cat:"Other"}]}
-];
+var PACKS=[ {g:"KITCHEN - self-catering starter",items:[  {d:"Microwave",u:1,cat:"Appliance"},  {d:"Kettle",u:1,cat:"Appliance"},  {d:"Toaster",u:1,cat:"Appliance"},  {d:"Drying rack",u:1,cat:"Other"},  {d:"Utensil holder / cutlery divider",u:1,cat:"Other"},  {d:"Dinner plate",sp:1,cat:"Other"},  {d:"Side plate",sp:1,cat:"Other"},  {d:"Bowl",sp:1,cat:"Other"},  {d:"Mug",sp:1,cat:"Other"},  {d:"Teacup and saucer",sp:1,cat:"Other"},  {d:"Fork",sp:1,cat:"Other"},  {d:"Main knife",sp:1,cat:"Other"},  {d:"Teaspoon",sp:1,cat:"Other"},  {d:"Drinking glass",sp:2,cat:"Other"},  {d:"Highball / juice glass",sp:2,cat:"Other"},  {d:"Wine glass",sp:2,cat:"Other"},  {d:"Saucepan - large",u:1,cat:"Appliance"},  {d:"Saucepan - small",u:1,cat:"Appliance"},  {d:"Frying pan",u:1,cat:"Appliance"},  {d:"Teapot",u:1,cat:"Other"},  {d:"Milk jug",u:1,cat:"Other"},  {d:"Sugar bowl",u:1,cat:"Other"},  {d:"Condiment set with salt and pepper",u:1,cat:"Other"},  {d:"Oven gloves / pot holders",u:1,cat:"Other"},  {d:"Placemats (max occupants)",sp:1,cat:"Other"},  {d:"Chopping board - plastic",u:1,cat:"Other"},  {d:"Salad bowl and servers",u:1,cat:"Other"},  {d:"Roasting tray",u:1,cat:"Other"},  {d:"Wooden spoon",u:1,cat:"Other"},  {d:"Whisk",u:1,cat:"Other"},  {d:"Knife set - bread, paring, meat",u:1,cat:"Other"},  {d:"Serving spoon",u:2,cat:"Other"},  {d:"Egg lifter / spatula",u:1,cat:"Other"},  {d:"Grater",u:1,cat:"Other"},  {d:"Peeler",u:1,cat:"Other"},  {d:"Mixing bowls - varying sizes",u:2,cat:"Other"},  {d:"Colander",u:1,cat:"Other"},  {d:"Slotted spoon",u:1,cat:"Other"},  {d:"Ladle",u:1,cat:"Other"},  {d:"Jug for juice or water",u:1,cat:"Other"},  {d:"Storage containers - Pyrex",u:2,cat:"Other"},  {d:"Kitchen scissors",u:1,cat:"Other"},  {d:"Baking dish (extra)",u:1,cat:"Other"}]}, {g:"CLEANING & LAUNDRY",items:[  {d:"Tea towel",u:6,cat:"Soft furnishing"},  {d:"Washing brush or sponge",u:1,cat:"Other"},  {d:"Dishcloths",u:2,cat:"Soft furnishing"},  {d:"Dustpan and brush",u:1,cat:"Other"},  {d:"Broom (or cleaning service)",u:1,cat:"Other"},  {d:"Bucket and mop (or cleaning service)",u:1,cat:"Other"},  {d:"Ironing board (or laundry service)",u:1,cat:"Other"},  {d:"Iron",u:1,cat:"Appliance"}]}, {g:"BATHROOM (per bathroom)",items:[  {d:"Hand towel",sp:3,cat:"Soft furnishing"},  {d:"Bath towel",sp:3,cat:"Soft furnishing"},  {d:"Bath sheet (5-star)",sp:3,cat:"Soft furnishing"},  {d:"Bath mat",b:3,cat:"Soft furnishing"},  {d:"Lidded bin",b:1,cat:"Other"},  {d:"Toilet brush",b:1,cat:"Other"},  {d:"Shelf or vanity space",b:1,gr:1,cat:"Joinery"},  {d:"Hooks behind bathroom door",b:2,gr:1,cat:"Other"},  {d:"Double towel rail (per person)",sp:1,gr:1,cat:"Other"},  {d:"Mirror above basin",b:1,gr:1,cat:"Decor"},  {d:"Drinking glasses - bathroom",b:2,cat:"Other"},  {d:"Internal lock or bolt",b:1,gr:1,cat:"Other"},  {d:"Shower seat",b:1,gr:1,cat:"Other"}]}, {g:"BEDROOM & LINEN",items:[  {d:"Curtains - sheer and backing (per window)",u:1,cat:"Soft furnishing"},  {d:"Anti-theft hangers - matching set",sp:5,cat:"Other"},  {d:"Shelves per sleeping position",sp:2,gr:1,cat:"Joinery"},  {d:"Wall hooks",u:2,gr:1,cat:"Other"},  {d:"Hairdryer (mirror and plug)",u:1,gr:1,cat:"Appliance"},  {d:"Full-length mirror",u:1,gr:1,cat:"Decor"},  {d:"Emergency light - magneto",u:1,gr:1,cat:"Lighting"},  {d:"Pillows (2 per sleeping position)",sp:2,cat:"Soft furnishing"},  {d:"Mattress protector",sp:3,cat:"Soft furnishing"},  {d:"Pillow protector",sp:3,cat:"Soft furnishing"},  {d:"Fitted sheet",sp:3,cat:"Soft furnishing"},  {d:"Flat sheet (4-5 star)",sp:3,cat:"Soft furnishing"},  {d:"Base cover - fitted",sp:2,cat:"Soft furnishing"},  {d:"Duvet with spare inner and cover",sp:3,cat:"Soft furnishing"},  {d:"Quilt or throw",sp:2,cat:"Soft furnishing"},  {d:"Blanket in plastic cover",sp:1,cat:"Soft furnishing"},  {d:"Safe (self-catering)",u:1,gr:1,cat:"Other"},  {d:"Fan or heater (panels or wall fan)",u:1,gr:1,cat:"Appliance"},  {d:"TV 32-inch",u:1,gr:1,cat:"Electronics"}]}, {g:"HOSPITALITY & SIGNAGE",items:[  {d:"Tea tray",u:1,cat:"Other"},  {d:"Teabag bowl",u:1,cat:"Other"},  {d:"Welcome pillow pack",sp:1,cat:"Other"},  {d:"Room signage set",u:1,gr:1,cat:"Signage"}]}, {g:"BRAAI (separate from kitchen packs)",items:[  {d:"Braai kit - grid, tongs, brush",u:1,cat:"Other"},  {d:"Braai tongs with lid",u:1,cat:"Other"}]}, {g:"KIDS & EXTRAS",items:[  {d:"Plastic kids\u2019 unit (confirm type on site)",u:1,cat:"Other"}]}];
 var pkFlat=[];
-function togglePacks(){var p=el("packpanel");p.classList.toggle("hidden");if(!p.classList.contains("hidden"))pkRender()}
+function togglePacks(){var p=el("packpanel");p.classList.toggle("hidden");if(!p.classList.contains("hidden")){var sel=el("pk-site");var cur=sel.value;sel.innerHTML=el("f-site").innerHTML;if(cur)sel.value=cur;if(!sel.value)sel.value=el("f-site").value;pkRender()}}
 function pkCounts(){return{u:Math.max(0,parseInt(el("pk-units").value||"1",10)||0),sp:Math.max(0,parseInt(el("pk-sleep").value||"0",10)||0),b:Math.max(0,parseInt(el("pk-bath").value||"0",10)||0)}}
 function pkQty(it,c){var q=0;if(it.u)q+=it.u*c.u;if(it.sp)q+=it.sp*c.sp;if(it.b)q+=it.b*c.b;return q}
 function pkRender(){
