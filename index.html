@@ -82,7 +82,7 @@
   #toast.show{opacity:.95}
   .btn.armed{background:var(--warn);color:#fff}
   .rec .del.armed{background:var(--warn);color:#fff;border-radius:8px}
-  .rec .edt{background:none;border:none;color:var(--maroon);font-size:12px;font-weight:700;padding:2px 6px}
+  .rec .edt{background:none;border:none;color:var(--maroon);font-size:12px;font-weight:700;padding:2px 6px}.rec .vw{background:none;border:none;color:#555;font-size:12px;font-weight:700;padding:2px 6px}#viewov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:60;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto}#viewov.show{display:flex}#viewpanel{background:#fff;border-radius:14px;max-width:520px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}#viewpanel h3{margin:0 0 4px 0;font-size:15px}#viewpanel .vrow{display:flex;gap:8px;font-size:13px;padding:5px 0;border-bottom:1px dashed #eee}#viewpanel .vrow b{min-width:110px;color:var(--grey);font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding-top:1px}#viewpanel .vrow span{flex:1;font-weight:600}#viewpanel .thumbrow{margin-top:10px}#viewpanel .thumbrow img{cursor:zoom-in}#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;z-index:70;align-items:center;justify-content:center}#lightbox.show{display:flex}#lightbox img{max-width:96%;max-height:92%;border-radius:10px}#lightbox .x{position:fixed;top:14px;right:18px;color:#fff;font-size:15px;font-weight:800;background:none;border:none}
   img.armed{opacity:.45;outline:3px solid var(--warn)}
 </style>
 </head>
@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.9 20 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.11 20 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -605,7 +605,7 @@ function roomLabel(code){
   var m={GEN:"General",LOB:"Lobby",REC:"Reception",RST:"Restaurant",DIN:"Dining",BAR:"Bar",KIT:"Kitchen",CNF:"Conference",LNG:"Lounge",OFC:"Office",ABL:"Ablution",BTH:"Bathroom",COR:"Corridor",OUT:"Outdoor",STO:"Store",VER:"Verandah",POL:"Pool"};
   return m[code]||code
 }
-function renderRecords(){
+var viewItemCur=null;function viewItem(x){viewItemCur=x;var rows=[["Ref",x.ref],["Date",x.date||""],["Site",x.site],["Building",x.bld||""],["Room",x.room],["Item",x.desc],["Categories",x.cat||""],["Qty",(x.qty===""||x.qty==null)?"":x.qty],["Group",x.group||""],["Dimensions",x.dim||""],["Grading",x.grade||""],["Grading flag",x.flag?"YES - grading issue":""],["Action",x.action||""],["Reupholster with",x.fabric||""],["Replace with",x.replacew||""],["Condition note",x.condnote||""]];var h="<h3>"+esc(x.desc)+"</h3>";rows.forEach(function(r){if(r[1]===""||r[1]==null)return;h+='<div class="vrow"><b>'+esc(r[0])+"</b><span>"+esc(r[1])+"</span></div>"});if(x.grade)h+='<div class="vrow"><b>Grading</b><span>'+esc(x.grade)+(x.flag?" + GRADING FLAG":"")+"</span></div>";h+='<div class="thumbrow">'+(x.photos||[]).map(function(p,i){return '<img src="'+p+'" onclick="showBig(window.__viewphotos['+i+'])">'}).join("")+'<div style="font-size:10px;color:#999;align-self:center">tap photo = full size (read only)</div></div>';window.__viewphotos=(x.photos||[]).slice();el("viewbody").innerHTML=h;el("viewov").classList.add("show")}window.viewItem=viewItem;window.showBig=function(src){el("bigimg").src=src;el("lightbox").classList.add("show")};function renderRecords(){
   var fs=el("flt-site").value,fg=el("flt-grade").value,host=el("reclist");host.innerHTML="";
   var list=items.filter(function(x){return (!fs||x.site===fs)&&(!fg||x.grade===fg)});
   if(!list.length){host.innerHTML='<div class="empty">No items yet. Capture some on the Capture tab.</div>';return}
@@ -614,11 +614,11 @@ function renderRecords(){
     var badges='<span class="badge" style="background:'+(x.grade==="A"?"#2e7d32":x.grade==="B"?"#f9a825":x.grade==="C"?"#ef6c00":"#c62828")+'">'+x.grade+"</span>";
     if(x.flag)badges+='<span class="badge" style="background:#e75480">GRADING</span>';
     if(x.action)badges+='<span class="badge" style="background:#111">'+x.action+"</span>";
-    d.innerHTML='<div class="top"><span class="ref">'+x.ref+"</span><span><button class='edt'>edit</button><button class='del' data-r='"+x.ref+"'>delete</button></span></div><div class='desc'>"+esc(x.desc)+" "+badges+"</div><div class='meta'>"+esc(x.site)+" - "+esc(x.room)+((x.qty!==""&&x.qty!=null)?" - qty "+x.qty:"")+(x.cat?" - "+esc(x.cat):"")+(x.dim?" - "+esc(x.dim):"")+"</div>"+(x.condnote?"<div class='meta'>"+esc(x.condnote)+"</div>":"")+(x.fabric?"<div class='meta'>Reupholster with: "+esc(x.fabric)+"</div>":"")+(x.replacew?"<div class='meta'>Replace with: "+esc(x.replacew)+"</div>":"");
+    d.innerHTML='<div class="top"><span class="ref">'+x.ref+"</span><span><button class='vw'>view</button><button class='edt'>edit</button><button class='del' data-r='"+x.ref+"'>delete</button></span></div><div class='desc'>"+esc(x.desc)+" "+badges+"</div><div class='meta'>"+esc(x.site)+" - "+esc(x.room)+((x.qty!==""&&x.qty!=null)?" - qty "+x.qty:"")+(x.cat?" - "+esc(x.cat):"")+(x.dim?" - "+esc(x.dim):"")+"</div>"+(x.condnote?"<div class='meta'>"+esc(x.condnote)+"</div>":"")+(x.fabric?"<div class='meta'>Reupholster with: "+esc(x.fabric)+"</div>":"")+(x.replacew?"<div class='meta'>Replace with: "+esc(x.replacew)+"</div>":"");
     var tr=document.createElement("div");tr.className="thumbrow";
     (x.photos||[]).forEach(function(p){var im=document.createElement("img");im.src=p;tr.appendChild(im)});
     d.appendChild(tr);
-    d.querySelector(".edt").addEventListener("click",function(){startEdit(x)});
+    d.querySelector(".vw").addEventListener("click",function(){viewItem(x)});d.querySelector(".edt").addEventListener("click",function(){startEdit(x)});
     d.querySelector(".del").addEventListener("click",function(){
       var b=this;
       if(b.classList.contains("armed")){items=items.filter(function(y){return y.ref!==x.ref||y.date!==x.date});save();renderRecords();toast(x.ref+" deleted");return}
@@ -986,5 +986,5 @@ idbGet("items").then(function(v){
   if(v&&v.length>=items.length&&v.length){items=v;renderRecords();renderSummary();if(items.length)toast(items.length+" records with photos restored")}
 }).catch(function(){});
 </script>
-</body>
+<div id="lightbox" onclick="this.classList.remove('show')"><button class="x">CLOSE</button><img id="bigimg" alt=""></div><div id="viewov" onclick="if(event.target===this)this.classList.remove('show')"><div id="viewpanel"><div style="display:flex;justify-content:space-between;align-items:center"><span class="savehint">VIEW - read only. Tap EDIT to change anything.</span><button class="btn light" onclick="document.getElementById('viewov').classList.remove('show')">CLOSE</button></div><div id="viewbody"></div></div></div></body>
 </html>
