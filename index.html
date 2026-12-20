@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.3 20 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.4 20 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -343,7 +343,8 @@ var CATCHIPS=["Seating","Table","Lighting","Decor","Case goods","Bed","Soft furn
 var GRADEDESC={A:"A: structurally sound, finish intact, fit for use",B:"B: fair - minor wear, functional, maintainable",C:"C: poor - visible damage, nearing end of life",D:"D: failed - unsafe or beyond economical repair"};
 var photos=[],items=[],grade="",flag=false,editItem=null,isNew=false;
 function load(){loadBldPhotos();try{items=JSON.parse(localStorage.getItem("nydfc_items_np")||localStorage.getItem("nydfc_items_full")||localStorage.getItem("nydfc_items")||"[]")}catch(e){items=[]}}
-function save(){saveBldPhotos();
+function save(){
+  refreshRoomlist();saveBldPhotos();
   var np=items.map(function(x){var c={},k;for(k in x){c[k]=x[k]}c.photos=[];return c});
   try{localStorage.setItem("nydfc_items_np",JSON.stringify(np))}catch(e){}
   idbSet("items",items).catch(function(e){
@@ -361,6 +362,11 @@ function showTab(t){
   ["capture","records","summary","reconcile","shared"].forEach(function(v){el("tab-"+v).classList.toggle("active",v===t)});
   if(t==="records")renderRecords(); if(t==="summary")renderSummary();
 }
+function refreshRoomlist(){
+  var cur=el("f-site").value,seen={},rl=el("roomlist");
+  rl.innerHTML="";
+  items.forEach(function(x){if(x.site===cur&&x.room&&!seen[x.room]){seen[x.room]=1;var o=document.createElement("option");o.value=x.room;rl.appendChild(o)}});
+}
 function init(){
   load();
   var bl=el("bldlist");
@@ -377,6 +383,7 @@ function init(){
   });
   try{var lastSite=localStorage.getItem("nydfc_lastsite");if(lastSite){s.value=lastSite}}catch(e){}
   s.addEventListener("change",function(){try{localStorage.setItem("nydfc_lastsite",s.value)}catch(e){}el("f-bld").value="";el("f-room").value="";setOn(el("roomchips"),null,false);renderBldThumbs()});
+  s.addEventListener("change",refreshRoomlist);
   var fs=el("flt-site");SITES.forEach(function(x){var o=document.createElement("option");o.value=x.n;o.textContent=x.n;fs.appendChild(o)});
   mkChips(el("roomchips"),ROOMCHIPS,function(v,c){if(c.classList.contains("on")){el("f-room").value="";setOn(el("roomchips"),c,false)}else{el("f-room").value=v;setOn(el("roomchips"),c)}});
   try{var lb=localStorage.getItem("nydfc_lastbld"),lr=localStorage.getItem("nydfc_lastroom");if(lb){el("f-bld").value=lb}if(lr){el("f-room").value=lr;Array.prototype.forEach.call(el("roomchips").children,function(c){if(c.textContent===lr.trim())c.classList.add("on")})}}catch(e){}
@@ -914,6 +921,7 @@ function pkRender(){
 function pkRecalc(){var c=pkCounts();Array.prototype.forEach.call(el("pk-list").querySelectorAll(".pk-qty"),function(inp){var it=pkFlat[parseInt(inp.getAttribute("data-i"),10)];inp.value=pkQty(it,c)})}
 function pkGroupTick(box,v){var g0=parseInt(box.getAttribute("data-g0"),10),g1=parseInt(box.getAttribute("data-g1"),10);Array.prototype.forEach.call(el("pk-list").querySelectorAll(".pk-tick"),function(c){var i=parseInt(c.getAttribute("data-i"),10);if(i>=g0&&i<=g1)c.checked=v});}
 function pkTickAll(v){Array.prototype.forEach.call(el("pk-list").querySelectorAll(".pk-tick"),function(c){c.checked=v})}
+function refreshRoomlistAfterAdd(){refreshRoomlist()}
 function pkAdd(){
   var site=el("pk-site").value;
   var bld=normBld(el("pk-bld").value);
