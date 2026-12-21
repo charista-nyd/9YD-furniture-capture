@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.22 21 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.23 21 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -909,7 +909,7 @@ function pkRender(){
       pkFlat.push(it);var i=pkFlat.length-1;
       var row=document.createElement("div");
       row.style.cssText="display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px dashed #e8e2e4";
-      row.innerHTML='<input type="checkbox" class="pk-tick" data-i="'+i+'" style="width:22px;height:22px;flex:none"><span style="font-size:13px;flex:1">'+(it.isNew?'<span style="background:#7d1f3a;color:#fff;font-size:9px;font-weight:800;padding:2px 5px;border-radius:6px;margin-right:6px">NEW</span>':'')+esc((it.gr?"GRADE: ":"")+it.d)+'</span><input type="number" class="pk-qty" data-i="'+i+'" min="0" style="width:70px;text-align:right">'+(it.gr&&it.bed&&it.cat==="Furniture"?'<label class="pk-llo"><input type="checkbox" class="pk-lo" data-i="'+i+'" onchange="pkRecalc()">in room</label>':'');
+      row.innerHTML='<input type="checkbox" class="pk-tick" data-i="'+i+'" style="width:22px;height:22px;flex:none"><span style="font-size:13px;flex:1">'+'<span style="background:#7d1f3a;color:#fff;font-size:9px;font-weight:800;padding:2px 5px;border-radius:6px;margin-right:6px">NEW</span>'+esc((it.gr?"GRADE: ":"")+it.d)+'</span><input type="number" class="pk-qty" data-i="'+i+'" min="0" style="width:70px;text-align:right">'+(it.gr&&it.bed&&it.cat==="Furniture"?'<label class="pk-llo"><input type="checkbox" class="pk-lo" data-i="'+i+'" onchange="pkRecalc()">in room</label>':'');
       if(it.place){var wrap=document.createElement("div");wrap.style.cssText="flex:1;min-width:140px";var txt=row.querySelector("span");row.insertBefore(wrap,txt);wrap.appendChild(txt);var loc=document.createElement("input");loc.type="text";loc.className="pk-place";loc.setAttribute("data-i",i);loc.placeholder="Placement, e.g. lounge";loc.setAttribute("aria-label","Placement for "+it.d);loc.style.cssText="display:block;width:100%;box-sizing:border-box;font-size:12px;margin-top:5px;padding:8px";wrap.appendChild(loc)}if(it.gr&&it.bed&&it.cat==="Furniture"){var qty=row.querySelector(".pk-qty");qty.addEventListener("input",function(){this.setAttribute("data-bedcount",this.value);pkRecalc()});row.querySelector(".pk-tick").addEventListener("change",pkRecalc)}
       host.appendChild(row);
     });
@@ -937,8 +937,8 @@ function pkAdd(){
     var q=parseInt(qinp.value,10);
     if(!q||q<1){skipped++;return}
     var loc=el("pk-list").querySelector('.pk-place[data-i="'+i+'"]');var placement=loc?loc.value.trim():"";
-    var ref=nextRef(site,bld,room,!!it.isNew);
-    items.push({ref:ref,date:today,site:site,room:room,desc:(it.gr?"GRADE: ":"")+it.d,cat:it.cat||"Other",qty:q,group:placement?("Placement: "+placement):"",dim:"",grade:"A",condnote:"Added via pack",flag:!!(it.gr||it.gf),nw:it.isNew?1:0,action:"",fabric:"",replacew:"",photos:[],bld:bld});
+    var ref=nextRef(site,bld,room,true);
+    items.push({ref:ref,date:today,site:site,room:room,desc:(it.gr?"GRADE: ":"")+it.d,cat:it.cat||"Other",qty:q,group:placement?("Placement: "+placement):"",dim:"",grade:"A",condnote:"Added via pack",flag:!!(it.gr||it.gf),nw:1,action:"",fabric:"",replacew:"",photos:[],bld:bld});
     added++;
   });
   save();renderRecords();
