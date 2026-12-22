@@ -90,7 +90,7 @@
 <div id="toast"></div>
 <header>
   <div class="brand"><h1>9YD <span>Furniture Capture</span></h1></div>
-  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.28 23 Dec</div>
+  <div class="sub">9YD x DBSA Tourism - RFP118-119/2026 - v17.29 23 Dec</div>
   <nav>
     <button id="tab-capture" class="active" onclick="showTab('capture')">CAPTURE</button>
     <button id="tab-records" onclick="showTab('records')">RECORDS</button>
@@ -213,7 +213,7 @@
   </div>
   <div id="okbanner" class="hidden" style="background:#e8f5e9;border:1.5px solid #2e7d32;color:#2e7d32;border-radius:12px;padding:12px;font-weight:800;font-size:14px;margin-bottom:12px;text-align:center"></div>
   <div class="card">
-    <button class="btn light" id="dup-btn" onclick="toggleDup()">DUPLICATE A ROOM / UNIT</button>
+    <div style="border:1px solid #7d1f3a;padding:12px;border-radius:10px;margin-bottom:12px"><b>QwaQwa code repair</b><div class="savehint">Standardise saved Unit A/B references in place. Keeps quantities, photos and notes; never restores an older backup or changes another site. Save a fresh JSON backup first.</div><button class="btn light" id="qq-review" onclick="qqReview()">CHECK QWAQWA CODES</button><button class="btn" id="qq-apply" onclick="qqApply()" disabled>APPLY CHECKED REPAIR</button><div id="qq-msg" class="savehint" role="status"></div></div><button class="btn light" id="dup-btn" onclick="toggleDup()">DUPLICATE A ROOM / UNIT</button>
     <div id="duppanel" class="hidden" style="margin-top:10px">
       <label for="dup-mode">COPY MODE</label><select id="dup-mode" onchange="dupResetPreview()"><option value="room">One room / area</option><option value="unit">Whole Unit A or B (all its rooms)</option><option value="building">Whole building (preserve all room labels)</option></select><div class="savehint">Unit mode: enter Unit A and Unit B in FROM/TO area. Pack stock must be labelled Unit A - Inventory first. Existing records are never automatically renumbered.</div><label for="dup-frombld">FROM building (copied room)</label>
       <input type="text" id="dup-frombld" list="bldlist" placeholder="e.g. B09">
@@ -484,7 +484,7 @@ function addItem(){
   var w=el("f-w").value,dd=el("f-d").value,h=el("f-h").value;
   var dim=[w,dd,h].filter(Boolean).join(" x ")+((w||dd||h)?" mm":"");
   var rec={ref:ref,date:editItem?editItem.date:new Date().toISOString().slice(0,10),site:site,room:room,desc:desc,cat:catPicked(),qty:(el("f-qty").value.trim()===""?"":parseInt(el("f-qty").value,10)),group:el("f-group").value.trim(),dim:dim,grade:grade,condnote:el("f-condnote").value.trim(),flag:flag,action:el("f-action").value,fabric:el("f-fabric").value.trim(),replacew:el("f-replace").value.trim(),photos:photos.slice(),bld:bld};
-  if(editItem){if(editItem.nw)rec.nw=editItem.nw;items.splice(items.indexOf(editItem),1)}else if(isNew){rec.nw=1}
+  if(editItem){for(var keepKey in editItem){if(!(keepKey in rec))rec[keepKey]=editItem[keepKey]}if(editItem.nw)rec.nw=editItem.nw;items.splice(items.indexOf(editItem),1)}else if(isNew){rec.nw=1}
   items.push(rec);
   save();
   editItem=null;resetNew();
@@ -504,6 +504,62 @@ function addItem(){
     renderThumbs();
   }catch(err){}
 }
+
+// Explicit, previewed repair. No startup migration, no replacement of the user's live dataset.
+var qqPlan=null;
+function qqBuildPlan(source){
+ var qs=source.filter(function(x){return x.site==="QwaQwa Guest House"});
+ var by={},used={},changes=[],blocked=[];
+ qs.forEach(function(x){var b=normBld(x.bld||x.ref);if(!by[b])by[b]=[];by[b].push(x)});
+ qs.forEach(function(x){var b=normBld(x.bld||x.ref),room=String(x.room||"").trim(),up=unitParts(room);
+  if(/^inventory$/i.test(room)){
+   var group=by[b]||[],named=group.map(function(z){return unitParts(z.room)}).filter(Boolean);
+   // This historical B04 inventory is the only ownership inference supported by the audited backup.
+   if(b==="B04"&&named.length&&named.every(function(z){return z.unit==="A"})){up={unit:"A",area:""};room="Unit A"}
+   else{blocked.push(x.ref+": INVENTORY ownership is ambiguous");return}
+  }
+  if(!up)return;
+  var canonical="Unit "+up.unit+(up.area?" - "+up.area:"");
+  var rc=roomCode(canonical),prefix="QQW-"+b+"-"+rc+"-",tail=String(x.ref||"").split("-").pop();
+  var isN=!!x.nw||/^N\d+$/i.test(tail),pat=prefix+(isN?"N":"");
+  changes.push({item:x,room:canonical,prefix:prefix,pat:pat,isN:isN,oldRef:x.ref,ref:null});
+ });
+ var managed=changes.map(function(c){return c.item});
+ source.forEach(function(x){if(managed.indexOf(x)<0)used[x.ref]=true});
+ // Retain already-canonical unique codes; only allocate new codes where necessary.
+ changes.forEach(function(c){var rem=String(c.oldRef||"").slice(c.pat.length);if(String(c.oldRef||"").indexOf(c.pat)===0&&/^\d+$/.test(rem)&&!used[c.oldRef]){c.ref=c.oldRef;used[c.ref]=true}});
+ changes.forEach(function(c){if(c.ref)return;var n=1,r;do{r=c.pat+(c.isN?(n<100?("0"+n).slice(-2):n):("000"+n).slice(-Math.max(3,String(n).length)));n++}while(used[r]);c.ref=r;used[r]=true});
+ return {changes:changes.filter(function(c){return c.ref!==c.oldRef||c.room!==c.item.room}),blocked:blocked,count:qs.length};
+}
+function qqReview(){
+ qqPlan=null;el("qq-apply").disabled=true;
+ var p=qqBuildPlan(items);
+ if(p.blocked.length){el("qq-msg").textContent="Nothing changed. Needs explicit unit ownership: "+p.blocked.join("; ");return}
+ if(!p.changes.length){el("qq-msg").textContent="Checked "+p.count+" QwaQwa records. Unit codes already consistent; nothing to change.";return}
+ qqPlan={fingerprint:JSON.stringify(items),plan:p};
+ el("qq-msg").textContent=p.changes.length+" QwaQwa references/labels to repair. Other sites: zero changes. Example: "+p.changes[0].oldRef+" -> "+p.changes[0].ref+". Apply saves an internal full backup and reference map first. No quantities, notes or photos change.";
+ el("qq-apply").disabled=false;
+}
+async function qqApply(){
+ if(!qqPlan)return;
+ if(qqPlan.fingerprint!==JSON.stringify(items)){qqPlan=null;el("qq-apply").disabled=true;el("qq-msg").textContent="Records changed since preview. Check codes again; nothing changed.";return}
+ var p=qqPlan.plan,stamp=new Date().toISOString(),before=JSON.parse(JSON.stringify(items));
+ var map=p.changes.map(function(c){return {oldRef:c.oldRef,newRef:c.ref,oldRoom:c.item.room,newRoom:c.room}});
+ var backup={created:stamp,items:before,bldPhotos:JSON.parse(JSON.stringify(bldPhotos)),referenceMap:map};
+ el("qq-apply").disabled=true;
+ try{
+  await idbSet("qwaqwa-code-repair-backup-"+stamp,backup);
+  // Revalidate after asynchronous storage, so a late edit or deletion cannot be overwritten.
+  if(qqPlan.fingerprint!==JSON.stringify(items))throw Error("Records changed while backup was saving. Check again.");
+  var rewritten=items.map(function(x){var c=p.changes.filter(function(z){return z.item===x})[0];if(!c)return x;var out={};for(var k in x)out[k]=x[k];out.ref=c.ref;out.room=c.room;return out});
+  var refs={};rewritten.filter(function(x){return x.site==="QwaQwa Guest House"}).forEach(function(x){if(refs[x.ref])throw Error("Duplicate reference - repair stopped");refs[x.ref]=true});
+  await idbSet("items",rewritten);
+  items=rewritten;save();renderRecords();dupResetPreview();
+  el("qq-msg").textContent="DONE: "+p.changes.length+" QwaQwa references/labels repaired. All other fields and sites preserved. Export a fresh JSON backup before copying.";
+  qqPlan=null;
+ }catch(e){el("qq-msg").textContent="Repair stopped: "+e.message+". Recheck before trying again.";qqPlan=null}
+}
+
 function toggleDup(){var p=el("duppanel");p.classList.toggle("hidden")}
 function dupMatches(){
   var site=el("f-site").value;
@@ -529,7 +585,10 @@ function dupCheck(){
   function bail(t){msg.textContent=t;go.disabled=true;go.style.opacity=.4;dupSrc=[];el("dup-list").innerHTML=""}
   if(!m.site||!m.fb||!m.tb){bail("Pick the site in CAPTURE, and fill FROM and TO buildings.");return}
   if(m.mode==="unit"&&(!m.fu||!m.tu)){bail("Enter Unit A / Unit B in FROM and TO area for whole-unit copying.");return}if(m.fb===m.tb&&(m.mode==="building"||m.fa===m.ta)){bail("FROM and TO are the same room - nothing to copy.");return}
+  if(m.mode==="unit"&&items.some(function(x){return x.site===m.site&&normBld(x.bld||x.ref)===m.fb&&/^inventory$/i.test(String(x.room||"").trim())})){bail("Unassigned INVENTORY exists in this building. Repair/assign its unit before whole-unit copying.");return}
   dupSrc=dupFilter(m);
+  if(m.mode!=="room"&&dupSrc.length){var occupied=items.some(function(x){if(x.site!==m.site||normBld(x.bld||x.ref)!==m.tb)return false;if(m.mode==="building")return true;var up=unitParts(x.room);return up&&up.unit===m.tu.unit});if(occupied){bail("Destination already contains records. Nothing copied - prevents duplicating a unit/building.");return}}
+  
   if(!dupSrc.length){bail("No items found for that FROM room on "+m.site+". Check the building number.");return}
   dupRenderList();
   msg.textContent=dupSrc.length+" item(s) found. Tick what to copy (all ticked to start), then tap COPY ITEMS.";
@@ -558,6 +617,7 @@ function dupTickShown(v){
 }
 function dupResetPreview(){dupSrc=[];el("dup-list").innerHTML="";el("dup-go").disabled=true;el("dupmsg").textContent="Target changed. Check how many again."}
 ["dup-frombld","dup-fromarea","dup-tobld","dup-toarea"].forEach(function(id){el(id).addEventListener("input",dupResetPreview)});
+document.getElementById("f-site").addEventListener("change",dupResetPreview);
 function dupGo(){
   var m=dupMatches();
   var ticks=el("dup-list").querySelectorAll(".dup-tick:checked");
